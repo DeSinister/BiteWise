@@ -70,17 +70,26 @@ body.theme-scan .brand-gap {
     letter-spacing: 0.02em;
 }
 
-body.theme-scan .nav-link {
-    color: #333333;
+body.theme-scan .nav-links .nav-link,
+body.theme-scan .nav-links .nav-link:link,
+body.theme-scan .nav-links .nav-link:visited {
+    color: #111111;
+    font-weight: 800;
+    border: 2px solid #111111;
+    border-radius: 0;
+    background: #ffffff;
+    padding: 0.4rem 0.85rem;
 }
 
-body.theme-scan .nav-link:hover,
-body.theme-scan .nav-link:active,
-body.theme-scan .nav-link:focus,
-body.theme-scan .nav-link.active,
-body.theme-scan .nav-link.active:visited {
-    color: #111111;
-    background: #f3f3f3;
+body.theme-scan .nav-links .nav-link:hover,
+body.theme-scan .nav-links .nav-link:active,
+body.theme-scan .nav-links .nav-link:focus,
+body.theme-scan .nav-links .nav-link:focus-visible,
+body.theme-scan .nav-links .nav-link.active,
+body.theme-scan .nav-links .nav-link.active:visited {
+    color: #ffffff;
+    background: #111111;
+    border-color: #111111;
 }
 
 body.theme-scan .hamburger {
@@ -4797,15 +4806,8 @@ body.theme-scan .navbar {
 
 body.theme-scan .nav-brand,
 body.theme-scan .nav-brand a,
-body.theme-scan .brand-text,
-body.theme-scan .nav-link {
+body.theme-scan .brand-text {
     color: #111111;
-}
-
-body.theme-scan .nav-link:hover,
-body.theme-scan .nav-link.active {
-    color: #111111;
-    background: #f3f3f3;
 }
 
 .nf-main {
