@@ -370,7 +370,6 @@ def upload():
             llm_response = client.messages.create(
                 model=CLAUDE_MODEL,
                 max_tokens=4096,
-                temperature=0.2,
                 system=SYSTEM_PROMPT,
                 messages=[{
                     "role": "user",
