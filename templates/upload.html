@@ -2,464 +2,377 @@
 
 {% block content %}
 
-<main class="upload-main">
-    <section class="step-section align-section">
-        <div class="container">
-            <div class="step-content reverse">
-                <div class="step-visual">
-                    <div class="alignment-demo">
-                        <div class="phone-frame">
-                            <div class="alignment-screen">
-                                <div class="alignment-guide">
-                                    <div class="box-guide">
-                                        <div class="guide-corners">
-                                            <div class="guide-corner"></div>
-                                            <div class="guide-corner"></div>
-                                            <div class="guide-corner"></div>
-                                            <div class="guide-corner"></div>
-                                        </div>
-                                        <div class="barcode-target">
-                                            <div class="target-barcode">
-                                                <div class="target-bars"></div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="alignment-status">
-                                        <i class="fas fa-check-circle"></i>
-                                        <span>Perfect Alignment</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="alignment-tips">
-                            <div class="tip-item">
-                                <i class="fas fa-crosshairs"></i>
-                                <span>Center the barcode</span>
-                            </div>
-                            <div class="tip-item">
-                                <i class="fas fa-sun"></i>
-                                <span>Ensure good lighting</span>
-                            </div>
-                            <div class="tip-item">
-                                <i class="fas fa-hand-paper"></i>
-                                <span>Hold steady for 2 seconds</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="step-text">
-                    <div class="step-number"></div>
-                    <h2 class="step-title"><i class="fas fa-search"></i> Find Your Food Item</h2>
-                    <p class="step-description">
-                        This app uses barcodes (12-14 digits printed on food packaging, e.g., <code>0065700100276</code>) to retrieve food information. You can provide a barcode using one of the following methods:
-                    </p>
-                    <ul class="step-description">
-                        <li><i class="fas fa-camera"></i> <strong>Scan the barcode</strong> using your device’s camera. <em>Ensure it’s clearly visible and well-aligned for the best results.</em></li>
-                        <li><i class="fas fa-image"></i> <strong>Upload a photo</strong> of the barcode.</li>
-                        <li><i class="fas fa-keyboard"></i> <strong>Enter the barcode manually.</strong></li>
-                    </ul>
-                    <p class="step-description">
-                        Alternatively, you can <i class="fas fa-search"></i> <strong>search for an item by name</strong> if you don’t have the barcode.
-                    </p>
-                </div>
-            </div>
-        </div>
-    </section>
+<main class="nf-main" id="scan-form">
+    <div class="nf-layout">
+    <form method="POST" action="/upload" enctype="multipart/form-data" class="nf-form" id="uploadForm">
 
-    <section class="step-section personalization-section">
-        <div class="container">
-            <div class="step-content">
-                <div class="step-text">
-                    <h2 class="step-title">Personalize Your Experience</h2>
-                    <p class="step-description">Add your personal information to get tailored nutritional insights and recommendations that match your health goals and dietary preferences.</p>
-                    <div class="personalization-features">
-                        <div class="feature-item">
-                            <i class="fas fa-user-cog feature-icon"></i>
-                            <div class="feature-content">
-                                <h4>Profile Setup</h4>
-                                <p>Age, weight, height, and activity level</p>
-                            </div>
-                        </div>
-                        <div class="feature-item">
-                            <i class="fas fa-heart feature-icon"></i>
-                            <div class="feature-content">
-                                <h4>Health Preferences</h4>
-                                <p>Pick foods based on health, and quality.</p>
-                            </div>
-                        </div>
-                        <div class="feature-item">
-                            <i class="fas fa-utensils feature-icon"></i>
-                            <div class="feature-content">
-                                <h4>Diet Preferences</h4>
-                                <p>Choose your eating style and ingredients to avoid.</p>
-                            </div>
-                        </div>
-                        <div class="feature-item">
-                            <i class="fas fa-exclamation-triangle feature-icon"></i>
-                            <div class="feature-content">
-                                <h4>Allergies & Intolerances</h4>
-                                <p>Mark foods that may trigger a reaction.</p>
-                            </div>
-                        </div>
+        {% if error %}
+        <div class="nf-error" role="alert">{{ error }}</div>
+        {% endif %}
+
+        <div class="nf-sheet">
+            <p class="nf-brand"><span class="nf-brand-bite">Bite</span> <span class="nf-brand-wise">Wise</span></p>
+            <h1 class="nf-title">Analyze product</h1>
+            <p class="nf-serving">Identify 1 product · then personalize in depth</p>
+
+            <div class="nf-methods" role="tablist" aria-label="Product identification method">
+                <button type="button" class="nf-method is-active" role="tab" aria-selected="true" data-method="upload" id="tab-upload">Upload</button>
+                <button type="button" class="nf-method" role="tab" aria-selected="false" data-method="camera" id="tab-camera">Camera</button>
+                <button type="button" class="nf-method" role="tab" aria-selected="false" data-method="barcode" id="tab-barcode">Barcode</button>
+                <button type="button" class="nf-method" role="tab" aria-selected="false" data-method="search" id="tab-search">Search</button>
+            </div>
+
+            <div class="nf-panels">
+                <div class="nf-panel is-active" data-panel="upload" role="tabpanel" aria-labelledby="tab-upload">
+                    <div class="nf-drop" id="uploadZone">
+                        <strong>Drop barcode photo</strong>
+                        <span>JPG, PNG, or WEBP — or click to choose</span>
+                        <input type="file" name="photo" id="photoInput" accept="image/*" hidden>
+                    </div>
+                    <div class="nf-preview" id="imagePreview" hidden>
+                        <img id="previewImg" alt="Barcode photo preview">
+                        <button type="button" class="nf-linkish" id="removeImageBtn">Remove photo</button>
                     </div>
                 </div>
-                <div class="step-visual">
-                    <div class="personalization-demo">
-                        <div class="profile-form-mockup">
-                            <div class="form-header">
-                                <h3>Personal Profile</h3>
-                                <div class="progress-bar2">
-                                    <div class="progress-fill2"></div>
-                                </div>
-                            </div>
-                            <div class="form-sections">
-                                <div class="form-section active" data-section="basic">
-                                    <div class="section-title">Basic Info</div>
-                                    <div class="form-fields">
-                                        <div class="field-group">
-                                            <label>Allergies</label>
-                                            <div class="input-field">Shrimp, Nuts</div>
-                                        </div>
-                                        <div class="field-group">
-                                            <label>Intolerances</label>
-                                            <div class="input-field">Dairy</div>
-                                        </div>
-                                        <div class="field-group">
-                                            <label>Medications</label>
-                                            <div class="input-field">Antibiotics</div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="form-section" data-section="goals">
-                                    <div class="section-title">Health Goals</div>
-                                    <div class="goal-options">
-                                        <div class="goal-option selected">
-                                            <i class="fas fa-weight"></i>
-                                            Weight Loss
-                                        </div>
-                                        <div class="goal-option">
-                                            <i class="fas fa-dumbbell"></i>
-                                            Muscle Gain
-                                        </div>
-                                        <div class="goal-option">
-                                            <i class="fas fa-balance-scale"></i>
-                                            Maintain
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="form-section" data-section="diet">
-                                    <div class="section-title">Dietary Preferences</div>
-                                    <div class="diet-tags">
-                                        <div class="diet-tag active">Vegetarian</div>
-                                        <div class="diet-tag">Gluten-Free</div>
-                                        <div class="diet-tag">Low-Sodium</div>
-                                        <div class="diet-tag active">Organic</div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="form-navigation">
-                                <button type="button" class="nav-btn prev-btn">
-                                    <i class="fas fa-chevron-left"></i>
-                                </button>
-                                <div class="step-indicators">
-                                    <div class="step-dot active"></div>
-                                    <div class="step-dot"></div>
-                                    <div class="step-dot"></div>
-                                </div>
-                                <button type="button" class="nav-btn next-btn">
-                                    <i class="fas fa-chevron-right"></i>
-                                </button>
-                            </div>
+
+                <div class="nf-panel" data-panel="camera" role="tabpanel" aria-labelledby="tab-camera" hidden>
+                    <button type="button" class="nf-secondary" id="startCameraBtn">Open camera</button>
+                    <p class="nf-hint">Uses your device camera to capture the barcode.</p>
+                    <div id="cameraContainer" class="nf-camera" hidden>
+                        <video id="video" autoplay playsinline width="320" height="240"></video>
+                        <div class="nf-camera-actions">
+                            <button type="button" class="nf-secondary" id="takePhotoBtn">Capture</button>
+                            <button type="button" class="nf-linkish" id="closeCameraBtn">Cancel</button>
                         </div>
-                        <div class="personalization-benefits">
-                            <div class="benefit-item">
-                                <div class="benefit-icon">
-                                    <i class="fas fa-bullseye"></i>
-                                </div>
-                                <div class="benefit-text">
-                                    <h4>Targeted Recommendations</h4>
-                                    <p>Get food suggestions aligned with your goals</p>
-                                </div>
-                            </div>
-                            <div class="benefit-item">
-                                <div class="benefit-icon">
-                                    <i class="fas fa-shield-alt"></i>
-                                </div>
-                                <div class="benefit-text">
-                                    <h4>Allergy Alerts</h4>
-                                    <p>Instant warnings for your dietary restrictions</p>
-                                </div>
-                            </div>
-                        </div>
+                        <canvas id="canvas" width="320" height="240" hidden></canvas>
+                    </div>
+                </div>
+
+                <div class="nf-panel" data-panel="barcode" role="tabpanel" aria-labelledby="tab-barcode" hidden>
+                    <label class="nf-label" for="manual-barcode">Barcode number</label>
+                    <input class="nf-input" type="text" id="manual-barcode" name="manual-barcode" inputmode="numeric" autocomplete="off" placeholder="e.g. 3017620422003" />
+                    <p class="nf-hint">12–14 digits under the bars on the package.</p>
+                </div>
+
+                <div class="nf-panel" data-panel="search" role="tabpanel" aria-labelledby="tab-search" hidden>
+                    <div class="nf-api-pill" id="searchApiPill">
+                        <span class="nf-api-dot" aria-hidden="true"></span>
+                        <span>Open Food Facts</span>
+                        <code id="searchApiCode">live</code>
+                    </div>
+                    <label class="nf-label" for="product_name">Product name</label>
+                    <div class="nf-search-row">
+                        <input class="nf-input" type="text" id="product_name" name="product_name" placeholder="Nutella, oat milk…" autocomplete="off" />
+                        <button type="button" class="nf-secondary" id="searchProductBtn">Search</button>
                     </div>
                 </div>
             </div>
-        </div>
-    </section>
 
-    <div class="container scan-page" id="scan-form">
-        <header class="scan-form-intro">
-            <span class="scan-form-kicker">Step 3 of 3</span>
-            <h2>Ready to analyze?</h2>
-            <p>Drop a barcode, search by name, then optionally tune your health profile.</p>
+            <div class="nf-row nf-row-status" id="selectedProductBanner" hidden>
+                <div>
+                    <strong id="selectedProductLabel">Product ready</strong>
+                    <span id="selectedProductMeta"></span>
+                </div>
+                <button type="button" class="nf-linkish" id="clearProductBtn">Clear</button>
+            </div>
+            <input type="hidden" name="selected_barcode" id="selected_barcode">
+
+            <details class="nf-fact" open>
+                <summary class="nf-row nf-row-thick">
+                    <span>Allergies</span>
+                    <span class="nf-attn">Most important</span>
+                </summary>
+                <div class="nf-fact-body">
+                    <div class="nf-chips" data-for="allergies">
+                        <button type="button" class="nf-chip nf-chip-warn" data-value="Peanuts">Peanuts</button>
+                        <button type="button" class="nf-chip nf-chip-warn" data-value="Tree nuts">Tree nuts</button>
+                        <button type="button" class="nf-chip nf-chip-warn" data-value="Shellfish">Shellfish</button>
+                        <button type="button" class="nf-chip nf-chip-warn" data-value="Milk">Milk</button>
+                        <button type="button" class="nf-chip nf-chip-warn" data-value="Eggs">Eggs</button>
+                        <button type="button" class="nf-chip nf-chip-warn" data-value="Soy">Soy</button>
+                    </div>
+                    <div class="nf-cloud" id="allergies_cloud"></div>
+                    <input type="text" class="nf-input nf-add" data-target="allergies" placeholder="+ add allergen" autocomplete="off" />
+                    <textarea name="allergies" id="allergies" hidden>{{ allergies or '' }}</textarea>
+                </div>
+            </details>
+
+            <details class="nf-fact">
+                <summary class="nf-row">
+                    <span>Diet &amp; lifestyle</span>
+                    <span>Optional</span>
+                </summary>
+                <div class="nf-fact-body">
+                    <p class="nf-label">Dietary style</p>
+                    <div class="nf-chips" data-for="dietary_style">
+                        <button type="button" class="nf-chip" data-value="Vegan">Vegan</button>
+                        <button type="button" class="nf-chip" data-value="Vegetarian">Vegetarian</button>
+                        <button type="button" class="nf-chip" data-value="Keto">Keto</button>
+                        <button type="button" class="nf-chip" data-value="Paleo">Paleo</button>
+                        <button type="button" class="nf-chip" data-value="Halal">Halal</button>
+                        <button type="button" class="nf-chip" data-value="Gluten-free">Gluten-free</button>
+                    </div>
+                    <div class="nf-cloud" id="dietary_style_cloud"></div>
+                    <input type="text" class="nf-input nf-add" data-target="dietary_style" placeholder="+ add custom" autocomplete="off" />
+                    <textarea name="dietary_style" id="dietary_style" hidden>{{ dietary_style or '' }}</textarea>
+
+                    <p class="nf-label">Activity level</p>
+                    <input type="hidden" name="activity_level" id="activity_level" value="{{ activity_level or '' }}" />
+                    <div class="nf-chips" id="activity_level_pills">
+                        <button type="button" class="nf-chip" data-value="sedentary">Sedentary</button>
+                        <button type="button" class="nf-chip" data-value="light">Light</button>
+                        <button type="button" class="nf-chip" data-value="moderate">Moderate</button>
+                        <button type="button" class="nf-chip" data-value="active">Active</button>
+                        <button type="button" class="nf-chip" data-value="very_active">Very active</button>
+                    </div>
+
+                    <p class="nf-label">Food dislikes</p>
+                    <div class="nf-chips" data-for="dislikes">
+                        <button type="button" class="nf-chip" data-value="Mushrooms">Mushrooms</button>
+                        <button type="button" class="nf-chip" data-value="Cilantro">Cilantro</button>
+                        <button type="button" class="nf-chip" data-value="Olives">Olives</button>
+                        <button type="button" class="nf-chip" data-value="Anchovies">Anchovies</button>
+                    </div>
+                    <div class="nf-cloud" id="dislikes_cloud"></div>
+                    <input type="text" class="nf-input nf-add" data-target="dislikes" placeholder="+ add dislike" autocomplete="off" />
+                    <textarea name="dislikes" id="dislikes" hidden>{{ dislikes or '' }}</textarea>
+                </div>
+            </details>
+
+            <details class="nf-fact">
+                <summary class="nf-row">
+                    <span>Health</span>
+                    <span>Optional</span>
+                </summary>
+                <div class="nf-fact-body">
+                    <p class="nf-label">Clinical conditions</p>
+                    <div class="nf-chips" data-for="clinical_conditions">
+                        <button type="button" class="nf-chip" data-value="Diabetes">Diabetes</button>
+                        <button type="button" class="nf-chip" data-value="Hypertension">Hypertension</button>
+                        <button type="button" class="nf-chip" data-value="Heart disease">Heart disease</button>
+                        <button type="button" class="nf-chip" data-value="Celiac">Celiac</button>
+                    </div>
+                    <div class="nf-cloud" id="clinical_conditions_cloud"></div>
+                    <input type="text" class="nf-input nf-add" data-target="clinical_conditions" placeholder="+ add condition" autocomplete="off" />
+                    <textarea name="clinical_conditions" id="clinical_conditions" hidden>{{ clinical_conditions or '' }}</textarea>
+
+                    <p class="nf-label">Intolerances</p>
+                    <div class="nf-chips" data-for="intolerances">
+                        <button type="button" class="nf-chip" data-value="Lactose">Lactose</button>
+                        <button type="button" class="nf-chip" data-value="Gluten">Gluten</button>
+                        <button type="button" class="nf-chip" data-value="Fructose">Fructose</button>
+                    </div>
+                    <div class="nf-cloud" id="intolerances_cloud"></div>
+                    <input type="text" class="nf-input nf-add" data-target="intolerances" placeholder="+ add intolerance" autocomplete="off" />
+                    <textarea name="intolerances" id="intolerances" hidden>{{ intolerances or '' }}</textarea>
+
+                    <p class="nf-label">Medications</p>
+                    <div class="nf-cloud" id="medications_cloud"></div>
+                    <input type="text" class="nf-input nf-add" data-target="medications" placeholder="+ add medication" autocomplete="off" />
+                    <textarea name="medications" id="medications" hidden>{{ medications or '' }}</textarea>
+                </div>
+            </details>
+
+            <details class="nf-fact">
+                <summary class="nf-row nf-row-thick">
+                    <span>Eco</span>
+                    <span>Optional</span>
+                </summary>
+                <div class="nf-fact-body">
+                    <p class="nf-label">Preferences</p>
+                    <div class="nf-chips" data-for="environmental_pref">
+                        <button type="button" class="nf-chip" data-value="Low carbon">Low carbon</button>
+                        <button type="button" class="nf-chip" data-value="Local produce">Local</button>
+                        <button type="button" class="nf-chip" data-value="Organic">Organic</button>
+                        <button type="button" class="nf-chip" data-value="Palm-oil free">Palm-oil free</button>
+                        <button type="button" class="nf-chip" data-value="Minimal packaging">Minimal packaging</button>
+                    </div>
+                    <div class="nf-cloud" id="environmental_pref_cloud"></div>
+                    <input type="text" class="nf-input nf-add" data-target="environmental_pref" placeholder="+ add preference" autocomplete="off" />
+                    <textarea name="environmental_pref" id="environmental_pref" hidden>{{ environmental_pref or '' }}</textarea>
+
+                    <p class="nf-label">How much should eco scores matter?</p>
+                    <input type="hidden" name="eco_score_concern_level" id="eco_score_concern_level" value="{{ eco_score_concern_level or '' }}" />
+                    <div class="nf-chips" id="eco_concern_pills">
+                        <button type="button" class="nf-chip" data-value="low">Low</button>
+                        <button type="button" class="nf-chip" data-value="moderate">Moderate</button>
+                        <button type="button" class="nf-chip" data-value="high">High</button>
+                    </div>
+                </div>
+            </details>
+        </div>
+
+        <p class="nf-validation" id="formValidationMsg" hidden role="alert"></p>
+
+        <button type="submit" class="nf-cta" id="analyzeBtn">Analyze</button>
+    </form>
+
+    <aside class="nf-rail" aria-label="Live product lookup">
+        <header class="nf-rail-head">
+            <div>
+                <p class="nf-label">Results</p>
+                <p class="nf-rail-title" id="railTitle">No product yet</p>
+            </div>
+            <p class="nf-api-status" id="apiStatus" data-state="idle">
+                <span class="nf-api-dot" aria-hidden="true"></span>
+                <span id="apiStatusText">Idle</span>
+            </p>
         </header>
 
-        <div class="scan-form-shell">
-            <form method="POST" action="/upload" enctype="multipart/form-data" class="upload-form scan-form-v2" id="uploadForm">
-
-                {% if error %}
-                <div class="scan-error-banner">
-                    <i class="fas fa-exclamation-triangle"></i>
-                    <span>{{ error }}</span>
-                </div>
-                {% endif %}
-
-                <section class="scan-step-card scan-step-product">
-                    <div class="scan-step-header">
-                        <span class="scan-step-num">01</span>
-                        <div class="scan-step-heading">
-                            <h3>Identify product</h3>
-                            <p>Scan, upload, or search Open Food Facts</p>
-                        </div>
-                    </div>
-
-                    <div class="scan-dropzone-wrap">
-                        <div class="upload-zone scan-dropzone" id="uploadZone">
-                            <div class="scan-dropzone-glow"></div>
-                            <div class="upload-icon scan-dropzone-icon">
-                                <i class="fas fa-cloud-upload-alt"></i>
-                            </div>
-                            <h3>Drop barcode photo here</h3>
-                            <p>Drag & drop or tap to browse</p>
-                            <input type="file" name="photo" id="photoInput" accept="image/*" hidden>
-                            <span class="scan-format-tags">
-                                <span>JPG</span><span>PNG</span><span>WEBP</span>
-                            </span>
-                        </div>
-                    </div>
-
-                    <div class="scan-method-row">
-                        <button type="button" class="scan-method-btn" onclick="document.getElementById('photoInput').click()">
-                            <i class="fas fa-folder-open"></i>
-                            <span>Choose file</span>
-                        </button>
-                        <button type="button" class="scan-method-btn scan-method-btn-accent" id="startCameraBtn">
-                            <i class="fas fa-camera"></i>
-                            <span>Open camera</span>
-                        </button>
-                    </div>
-
-                    <div id="cameraContainer" class="camera-container scan-camera-box" style="display:none;">
-                        <video id="video" autoplay playsinline width="320" height="240"></video>
-                        <div class="camera-controls">
-                            <button type="button" class="scan-method-btn scan-method-btn-accent" id="takePhotoBtn">Capture</button>
-                            <button type="button" class="scan-method-btn" id="closeCameraBtn">Cancel</button>
-                        </div>
-                        <canvas id="canvas" width="320" height="240" style="display:none;"></canvas>
-                    </div>
-
-                    <div class="image-preview scan-image-preview" id="imagePreview" style="display: none;">
-                        <img id="previewImg" src="" alt="Preview">
-                        <button type="button" class="scan-preview-remove" onclick="removeImage()">
-                            <i class="fas fa-times"></i> Remove photo
-                        </button>
-                    </div>
-
-                    <div class="scan-or-divider"><span>or enter manually</span></div>
-
-                    <div class="scan-field-grid">
-                        <div class="scan-field">
-                            <label for="manual-barcode"><i class="fas fa-barcode"></i> Barcode number</label>
-                            <input type="text" id="manual-barcode" name="manual-barcode" placeholder="3017620422003" />
-                        </div>
-                        <div class="scan-field scan-field-search">
-                            <label for="product_name"><i class="fas fa-search"></i> Product name</label>
-                            <div class="scan-search-row">
-                                <input type="text" id="product_name" name="product_name" placeholder="Nutella, oat milk…" />
-                                <button type="button" class="scan-search-btn" id="searchProductBtn">
-                                    <i class="fas fa-search"></i>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="scan-field" id="productResultsContainer" style="display: none;">
-                        <label><i class="fas fa-list"></i> Pick a match</label>
-                        <div id="productResultsList" class="product-result-cards"></div>
-                    </div>
-
-                    <input type="hidden" name="selected_barcode" id="selected_barcode">
-                </section>
-
-                <section class="scan-step-card scan-step-profile">
-                    <div class="scan-step-header">
-                        <span class="scan-step-num">02</span>
-                        <div class="scan-step-heading">
-                            <h3>Personalize results <em class="scan-optional-tag">optional</em></h3>
-                            <p>Tailor nutrition, health warnings, and eco scores to you</p>
-                        </div>
-                    </div>
-
-                    <div class="profile-tiles">
-                        <article class="profile-tile profile-tile-diet">
-                            <header class="profile-tile-head">
-                                <i class="fas fa-utensils"></i>
-                                <h4>Diet & lifestyle</h4>
-                            </header>
-
-                            <div class="chip-field">
-                                <label>Dietary style</label>
-                                <div class="chip-suggestions" data-for="dietary_style">
-                                    <button type="button" class="chip-suggest" data-value="Vegan">Vegan</button>
-                                    <button type="button" class="chip-suggest" data-value="Vegetarian">Vegetarian</button>
-                                    <button type="button" class="chip-suggest" data-value="Keto">Keto</button>
-                                    <button type="button" class="chip-suggest" data-value="Paleo">Paleo</button>
-                                    <button type="button" class="chip-suggest" data-value="Halal">Halal</button>
-                                    <button type="button" class="chip-suggest" data-value="Gluten-free">Gluten-free</button>
-                                </div>
-                                <div class="chip-cloud" id="dietary_style_cloud"></div>
-                                <input type="text" class="chip-add-input" data-target="dietary_style" placeholder="+ add custom" autocomplete="off" />
-                                <textarea name="dietary_style" id="dietary_style" hidden>{{ dietary_style or '' }}</textarea>
-                            </div>
-
-                            <div class="chip-field">
-                                <label>Activity level</label>
-                                <input type="hidden" name="activity_level" id="activity_level" value="{{ activity_level or '' }}" />
-                                <div class="level-track" id="activity_level_pills">
-                                    <button type="button" class="level-pill" data-value="sedentary" data-label="Sedentary"><i class="fas fa-couch"></i><span>Sedentary</span></button>
-                                    <button type="button" class="level-pill" data-value="light" data-label="Light"><i class="fas fa-walking"></i><span>Light</span></button>
-                                    <button type="button" class="level-pill" data-value="moderate" data-label="Moderate"><i class="fas fa-person-walking"></i><span>Moderate</span></button>
-                                    <button type="button" class="level-pill" data-value="active" data-label="Active"><i class="fas fa-running"></i><span>Active</span></button>
-                                    <button type="button" class="level-pill" data-value="very_active" data-label="Very active"><i class="fas fa-fire"></i><span>Very active</span></button>
-                                </div>
-                            </div>
-
-                            <div class="chip-field">
-                                <label>Food dislikes</label>
-                                <div class="chip-suggestions" data-for="dislikes">
-                                    <button type="button" class="chip-suggest" data-value="Mushrooms">Mushrooms</button>
-                                    <button type="button" class="chip-suggest" data-value="Cilantro">Cilantro</button>
-                                    <button type="button" class="chip-suggest" data-value="Olives">Olives</button>
-                                    <button type="button" class="chip-suggest" data-value="Anchovies">Anchovies</button>
-                                </div>
-                                <div class="chip-cloud" id="dislikes_cloud"></div>
-                                <input type="text" class="chip-add-input" data-target="dislikes" placeholder="+ add dislike" autocomplete="off" />
-                                <textarea name="dislikes" id="dislikes" hidden>{{ dislikes or '' }}</textarea>
-                            </div>
-                        </article>
-
-                        <article class="profile-tile profile-tile-health">
-                            <header class="profile-tile-head">
-                                <i class="fas fa-heartbeat"></i>
-                                <h4>Health profile</h4>
-                            </header>
-
-                            <div class="chip-field">
-                                <label>Clinical conditions</label>
-                                <div class="chip-suggestions" data-for="clinical_conditions">
-                                    <button type="button" class="chip-suggest" data-value="Diabetes">Diabetes</button>
-                                    <button type="button" class="chip-suggest" data-value="Hypertension">Hypertension</button>
-                                    <button type="button" class="chip-suggest" data-value="Heart disease">Heart disease</button>
-                                    <button type="button" class="chip-suggest" data-value="Celiac">Celiac</button>
-                                </div>
-                                <div class="chip-cloud" id="clinical_conditions_cloud"></div>
-                                <input type="text" class="chip-add-input" data-target="clinical_conditions" placeholder="+ add condition" autocomplete="off" />
-                                <textarea name="clinical_conditions" id="clinical_conditions" hidden>{{ clinical_conditions or '' }}</textarea>
-                            </div>
-
-                            <div class="chip-field">
-                                <label>Allergies</label>
-                                <div class="chip-suggestions" data-for="allergies">
-                                    <button type="button" class="chip-suggest chip-suggest-warn" data-value="Peanuts">Peanuts</button>
-                                    <button type="button" class="chip-suggest chip-suggest-warn" data-value="Tree nuts">Tree nuts</button>
-                                    <button type="button" class="chip-suggest chip-suggest-warn" data-value="Shellfish">Shellfish</button>
-                                    <button type="button" class="chip-suggest chip-suggest-warn" data-value="Milk">Milk</button>
-                                    <button type="button" class="chip-suggest chip-suggest-warn" data-value="Eggs">Eggs</button>
-                                    <button type="button" class="chip-suggest chip-suggest-warn" data-value="Soy">Soy</button>
-                                </div>
-                                <div class="chip-cloud" id="allergies_cloud"></div>
-                                <input type="text" class="chip-add-input" data-target="allergies" placeholder="+ add allergen" autocomplete="off" />
-                                <textarea name="allergies" id="allergies" hidden>{{ allergies or '' }}</textarea>
-                            </div>
-
-                            <div class="chip-field">
-                                <label>Intolerances</label>
-                                <div class="chip-suggestions" data-for="intolerances">
-                                    <button type="button" class="chip-suggest" data-value="Lactose">Lactose</button>
-                                    <button type="button" class="chip-suggest" data-value="Gluten">Gluten</button>
-                                    <button type="button" class="chip-suggest" data-value="Fructose">Fructose</button>
-                                </div>
-                                <div class="chip-cloud" id="intolerances_cloud"></div>
-                                <input type="text" class="chip-add-input" data-target="intolerances" placeholder="+ add intolerance" autocomplete="off" />
-                                <textarea name="intolerances" id="intolerances" hidden>{{ intolerances or '' }}</textarea>
-                            </div>
-
-                            <div class="chip-field">
-                                <label>Medications</label>
-                                <div class="chip-cloud" id="medications_cloud"></div>
-                                <input type="text" class="chip-add-input" data-target="medications" placeholder="+ add medication" autocomplete="off" />
-                                <textarea name="medications" id="medications" hidden>{{ medications or '' }}</textarea>
-                            </div>
-                        </article>
-
-                        <article class="profile-tile profile-tile-eco">
-                            <header class="profile-tile-head">
-                                <i class="fas fa-leaf"></i>
-                                <h4>Sustainability</h4>
-                            </header>
-                            <div class="profile-tile-eco-grid">
-                                <div class="chip-field">
-                                    <label>Environmental preference</label>
-                                    <div class="chip-suggestions" data-for="environmental_pref">
-                                        <button type="button" class="chip-suggest chip-suggest-eco" data-value="Low carbon">Low carbon</button>
-                                        <button type="button" class="chip-suggest chip-suggest-eco" data-value="Local produce">Local</button>
-                                        <button type="button" class="chip-suggest chip-suggest-eco" data-value="Organic">Organic</button>
-                                        <button type="button" class="chip-suggest chip-suggest-eco" data-value="Palm-oil free">Palm-oil free</button>
-                                        <button type="button" class="chip-suggest chip-suggest-eco" data-value="Minimal packaging">Minimal packaging</button>
-                                    </div>
-                                    <div class="chip-cloud" id="environmental_pref_cloud"></div>
-                                    <input type="text" class="chip-add-input" data-target="environmental_pref" placeholder="+ add preference" autocomplete="off" />
-                                    <textarea name="environmental_pref" id="environmental_pref" hidden>{{ environmental_pref or '' }}</textarea>
-                                </div>
-
-                                <div class="chip-field">
-                                    <label>Eco concern level</label>
-                                    <input type="hidden" name="eco_score_concern_level" id="eco_score_concern_level" value="{{ eco_score_concern_level or '' }}" />
-                                    <div class="eco-meter" id="eco_concern_pills">
-                                        <button type="button" class="eco-meter-btn" data-value="low">
-                                            <span class="eco-meter-icon"><i class="fas fa-seedling"></i></span>
-                                            <strong>Low</strong>
-                                            <small>Nice to know</small>
-                                        </button>
-                                        <button type="button" class="eco-meter-btn" data-value="moderate">
-                                            <span class="eco-meter-icon"><i class="fas fa-recycle"></i></span>
-                                            <strong>Moderate</strong>
-                                            <small>Factor it in</small>
-                                        </button>
-                                        <button type="button" class="eco-meter-btn" data-value="high">
-                                            <span class="eco-meter-icon"><i class="fas fa-globe-americas"></i></span>
-                                            <strong>High</strong>
-                                            <small>Top priority</small>
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        </article>
-                    </div>
-                </section>
-
-                <button type="submit" class="analyze-cta" id="analyzeBtn">
-                    <span class="analyze-cta-glow"></span>
-                    <i class="fas fa-wand-magic-sparkles"></i>
-                    <span>Analyze my food</span>
-                    <i class="fas fa-arrow-right analyze-cta-arrow"></i>
-                </button>
-            </form>
+        <div class="nf-rail-bars" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span><span></span>
         </div>
+
+        <div class="nf-rail-stage" id="railStage">
+            <div class="nf-rail-empty" id="railEmpty">
+                <div class="nf-food-stage" aria-hidden="true">
+                    <div class="nf-food-frame">
+                        <div class="nf-food-plate">
+                            <svg viewBox="0 0 220 64" xmlns="http://www.w3.org/2000/svg">
+                                <ellipse cx="110" cy="48" rx="100" ry="12" fill="#c8c8c8"/>
+                                <ellipse cx="110" cy="40" rx="104" ry="16" fill="#111111"/>
+                                <ellipse cx="110" cy="37" rx="94" ry="13" fill="#f0f0f0"/>
+                                <ellipse cx="110" cy="35" rx="78" ry="9.5" fill="#dddddd"/>
+                                <ellipse cx="110" cy="33" rx="58" ry="6.5" fill="#ffffff"/>
+                                <ellipse cx="86" cy="30" rx="22" ry="2.8" fill="#ffffff" opacity="0.75"/>
+                            </svg>
+                        </div>
+                        <div class="nf-food-slides">
+                            <!-- Apple -->
+                            <div class="nf-food-slide">
+                                <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+                                    <path d="M50 8c0 8 1 14 4 20" fill="none" stroke="#111" stroke-width="6" stroke-linecap="round"/>
+                                    <path d="M54 6c12-4 24 4 26 14-12 2-20-2-26-8z" fill="#1a1a1a"/>
+                                    <path d="M54 6c12-4 24 4 26 14-12 2-20-2-26-8z" fill="#4a4a4a" opacity="0.45"/>
+                                    <path d="M22 36c-10 18-8 48 28 56 36-8 38-38 28-56-8-8-18-12-28-12s-20 4-28 12z" fill="#111111"/>
+                                    <path d="M30 40c-6 14-4 36 20 44 4-22 2-38-4-50-6 0-12 2-16 6z" fill="#3d3d3d"/>
+                                    <path d="M62 38c8 4 14 12 16 22-4 18-12 30-24 38 6-20 6-38 8-60z" fill="#000000"/>
+                                    <ellipse cx="36" cy="48" rx="10" ry="16" fill="#ffffff" opacity="0.22"/>
+                                    <ellipse cx="34" cy="46" rx="5" ry="8" fill="#ffffff" opacity="0.35"/>
+                                    <path d="M48 28c2 4 2 8 0 12 4 0 8-2 10-6-2-4-6-6-10-6z" fill="#2a2a2a"/>
+                                    <circle cx="58" cy="58" r="3" fill="#6b6b6b" opacity="0.5"/>
+                                </svg>
+                            </div>
+                            <!-- Muffin -->
+                            <div class="nf-food-slide">
+                                <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+                                    <path d="M14 48h72l-8 40c-2 10-12 16-32 16s-30-6-32-16l-8-40z" fill="#111111"/>
+                                    <path d="M18 48h64l-7 38c-1 8-10 13-29 13s-28-5-29-13l-7-38z" fill="#f0f0f0"/>
+                                    <path d="M22 48h56l-6 36c-1 6-9 10-25 10s-24-4-25-10l-6-36z" fill="#ffffff"/>
+                                    <path d="M24 48v42M36 48v44M50 48v46M64 48v44M76 48v42" stroke="#d6d6d6" stroke-width="3.5"/>
+                                    <path d="M18 48h64" stroke="#111" stroke-width="3"/>
+                                    <path d="M20 48c6-28 18-42 30-42s24 14 30 42H20z" fill="#111111"/>
+                                    <path d="M28 46c4-18 12-30 22-30 9 0 16 8 20 20-10-4-18-4-26 0-6 2-12 6-16 10z" fill="#4a4a4a"/>
+                                    <path d="M34 44c3-12 9-20 16-20 5 0 10 4 13 12-6-2-12-2-16 0s-10 4-13 8z" fill="#6b6b6b"/>
+                                    <circle cx="34" cy="36" r="5.5" fill="#2a2a2a"/>
+                                    <circle cx="50" cy="28" r="6.5" fill="#1a1a1a"/>
+                                    <circle cx="66" cy="38" r="5" fill="#2a2a2a"/>
+                                    <circle cx="44" cy="42" r="4" fill="#111111"/>
+                                    <circle cx="58" cy="34" r="3.5" fill="#3a3a3a"/>
+                                    <ellipse cx="40" cy="30" rx="4" ry="2.5" fill="#9a9a9a" opacity="0.45"/>
+                                </svg>
+                            </div>
+                            <!-- Banana -->
+                            <div class="nf-food-slide">
+                                <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+                                    <!-- classic 3-flap banana peel (universal slip icon) -->
+                                    <!-- center flap -->
+                                    <path d="M50 24 C52 40 56 62 54 82 C53 90 47 90 46 82 C44 62 48 40 50 24Z" fill="#111111"/>
+                                    <path d="M50 30 C52 44 54 62 52 78 C51 84 49 84 48 78 C46 62 48 44 50 30Z" fill="#5a5a5a"/>
+                                    <!-- left flap -->
+                                    <path d="M48 26 C36 32 20 50 14 70 C10 84 20 90 28 82 C24 68 34 46 48 34Z" fill="#1a1a1a"/>
+                                    <path d="M46 32 C36 38 24 52 20 68 C18 78 24 82 28 76 C26 64 36 48 46 38Z" fill="#4a4a4a"/>
+                                    <!-- right flap -->
+                                    <path d="M52 26 C64 32 80 50 86 70 C90 84 80 90 72 82 C76 68 66 46 52 34Z" fill="#111111"/>
+                                    <path d="M54 32 C64 38 76 52 80 68 C82 78 76 82 72 76 C74 64 64 48 54 38Z" fill="#3a3a3a"/>
+                                    <!-- stem nub -->
+                                    <ellipse cx="50" cy="22" rx="10" ry="7" fill="#111111"/>
+                                    <ellipse cx="50" cy="20" rx="6" ry="4" fill="#3a3a3a"/>
+                                    <path d="M50 16 V10" stroke="#111" stroke-width="4" stroke-linecap="round"/>
+                                </svg>
+                            </div>
+                            <!-- Milk carton -->
+                            <div class="nf-food-slide">
+                                <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+                                    <!-- flat front milk carton -->
+                                    <rect x="22" y="36" width="56" height="52" fill="#111111"/>
+                                    <rect x="26" y="40" width="48" height="44" fill="#f7f7f7"/>
+                                    <!-- gable peak -->
+                                    <path d="M22 36 L50 4 L78 36Z" fill="#111111"/>
+                                    <path d="M28 36 L50 12 L72 36Z" fill="#ececec"/>
+                                    <path d="M50 4 V36" stroke="#111" stroke-width="3"/>
+                                    <path d="M28 36 H72" stroke="#111" stroke-width="2.5"/>
+                                    <!-- label -->
+                                    <rect x="32" y="44" width="36" height="36" fill="#111111"/>
+                                    <path d="M50 50 C50 50 43 58 43 63 C43 67 46 70 50 70 C54 70 57 67 57 63 C57 58 50 50 50 50Z" fill="#f7f7f7"/>
+                                    <text x="50" y="76" text-anchor="middle" font-family="Libre Franklin, Arial Black, sans-serif" font-size="8" font-weight="900" fill="#f7f7f7" letter-spacing="1.2">MILK</text>
+                                </svg>
+                            </div>
+                            <!-- Fish -->
+                            <div class="nf-food-slide">
+                                <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+                                    <path d="M4 52l20-18 4 18-4 18z" fill="#1a1a1a"/>
+                                    <path d="M4 52l20-18 4 18-4 18z" fill="#4a4a4a" opacity="0.35"/>
+                                    <path d="M20 52c10-26 34-40 54-32 18 8 30 26 32 40-2 14-14 32-32 40-20 8-44-6-54-32z" fill="#111111"/>
+                                    <path d="M28 52c8-18 26-30 42-24 14 6 24 18 26 28-2 12-12 24-26 30-16 6-34-6-42-34z" fill="#2f2f2f"/>
+                                    <path d="M42 36c10 4 20 4 30-2 4 10 4 20 0 30-10-6-20-6-30-2 2-8 2-18 0-26z" fill="#4a4a4a"/>
+                                    <path d="M46 40c8 2 16 2 24-2 2 8 2 14 0 22-8-4-16-4-24-2 2-6 2-12 0-18z" fill="#6b6b6b"/>
+                                    <circle cx="72" cy="48" r="7" fill="#f5f5f5"/>
+                                    <circle cx="73" cy="48" r="3.5" fill="#111111"/>
+                                    <circle cx="74.5" cy="46.5" r="1.4" fill="#ffffff"/>
+                                    <path d="M36 44h10M36 52h12M36 60h10M36 68h8" stroke="#8a8a8a" stroke-width="2.2" opacity="0.75"/>
+                                    <path d="M50 70c10 6 22 8 34 4" fill="none" stroke="#8a8a8a" stroke-width="2.5" opacity="0.6"/>
+                                    <path d="M48 28l8-16 8 14z" fill="#3a3a3a"/>
+                                    <path d="M48 76l10 16 6-14z" fill="#3a3a3a"/>
+                                </svg>
+                            </div>
+                            <!-- Bread -->
+                            <div class="nf-food-slide">
+                                <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+                                    <path d="M12 62c0-26 16-46 38-46s38 20 38 46v22c0 8-10 12-38 12s-38-4-38-12V62z" fill="#111111"/>
+                                    <path d="M18 62c0-22 14-38 32-38s32 16 32 38v16c0 5-8 9-32 9s-32-4-32-9V62z" fill="#3a3a3a"/>
+                                    <path d="M24 64c2-16 12-28 26-28s24 12 26 28c-8 2-18 2-26 0s-18-2-26 0z" fill="#5c5c5c"/>
+                                    <path d="M30 62c2-12 10-20 20-20s18 8 20 20c-6 2-14 2-20 0s-14-2-20 0z" fill="#7a7a7a"/>
+                                    <path d="M34 48c8-4 16-4 24 0M40 40c6-2 12-2 16 0" stroke="#2a2a2a" stroke-width="3.5" stroke-linecap="round"/>
+                                    <path d="M22 72h56" stroke="#8a8a8a" stroke-width="2.5" opacity="0.45"/>
+                                    <ellipse cx="36" cy="58" rx="8" ry="4" fill="#ffffff" opacity="0.2"/>
+                                </svg>
+                            </div>
+                            <!-- Question -->
+                            <div class="nf-food-slide">
+                                <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+                                    <path d="M26 26c0-18 15-24 24-24s24 9 24 24c0 14-12 18-16 28v4" fill="none" stroke="#111111" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+                                    <circle cx="50" cy="88" r="12" fill="#111111"/>
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <strong>No product yet</strong>
+                <p>Matches and pack shots show up here.</p>
+            </div>
+            <div class="nf-results" id="productResultsContainer" hidden>
+                <p class="nf-label" id="productResultsLabel">Matches</p>
+                <div id="productResultsList" class="nf-result-list" role="listbox" aria-labelledby="productResultsLabel"></div>
+            </div>
+            <article class="nf-product-card" id="railProductCard" hidden>
+                <img id="railProductImg" alt="">
+                <div>
+                    <p class="nf-label">Selected product</p>
+                    <h2 id="railProductName">—</h2>
+                    <p id="railProductMeta" class="nf-hint"></p>
+                    <p class="nf-api-endpoint" id="railEndpoint"></p>
+                </div>
+            </article>
+        </div>
+    </aside>
     </div>
 </main>
 
 <script>
+(function () {
     const startCameraBtn = document.getElementById('startCameraBtn');
     const video = document.getElementById('video');
     const takePhotoBtn = document.getElementById('takePhotoBtn');
@@ -469,122 +382,326 @@
     const imagePreview = document.getElementById('imagePreview');
     const previewImg = document.getElementById('previewImg');
     const cameraContainer = document.getElementById('cameraContainer');
+    const removeImageBtn = document.getElementById('removeImageBtn');
+    const banner = document.getElementById('selectedProductBanner');
+    const bannerLabel = document.getElementById('selectedProductLabel');
+    const bannerMeta = document.getElementById('selectedProductMeta');
+    const clearProductBtn = document.getElementById('clearProductBtn');
+    const selectedBarcode = document.getElementById('selected_barcode');
+    const manualBarcode = document.getElementById('manual-barcode');
+    const productName = document.getElementById('product_name');
+    const validationMsg = document.getElementById('formValidationMsg');
+    const uploadForm = document.getElementById('uploadForm');
+    const uploadZone = document.getElementById('uploadZone');
+    const apiStatus = document.getElementById('apiStatus');
+    const apiStatusText = document.getElementById('apiStatusText');
+    const searchApiPill = document.getElementById('searchApiPill');
+    const railTitle = document.getElementById('railTitle');
+    const railEmpty = document.getElementById('railEmpty');
+    const railProductCard = document.getElementById('railProductCard');
+    const railProductImg = document.getElementById('railProductImg');
+    const railProductName = document.getElementById('railProductName');
+    const railProductMeta = document.getElementById('railProductMeta');
+    const railEndpoint = document.getElementById('railEndpoint');
+    const resultsContainer = document.getElementById('productResultsContainer');
+    const resultsList = document.getElementById('productResultsList');
+    const rail = document.querySelector('.nf-rail');
     let stream;
+    let activeMethod = 'upload';
+    let lastProductImage = '';
+
+    function setApiState(state, text) {
+        if (!apiStatus || !apiStatusText) return;
+        apiStatus.dataset.state = state;
+        apiStatusText.textContent = text;
+        if (searchApiPill) searchApiPill.dataset.state = state;
+        if (uploadForm) uploadForm.classList.toggle('is-searching', state === 'loading');
+        if (rail) rail.classList.toggle('is-live', state === 'loading' || state === 'live' || state === 'ready');
+    }
+
+    function showRailEmpty(title, copy) {
+        if (railTitle) railTitle.textContent = title;
+        if (railEmpty) {
+            railEmpty.hidden = false;
+            railEmpty.querySelector('strong').textContent = title;
+            railEmpty.querySelector('p').textContent = copy;
+        }
+        if (railProductCard) railProductCard.hidden = true;
+        if (resultsContainer) resultsContainer.hidden = true;
+    }
+
+    function setBanner(label, meta, imageUrl) {
+        banner.hidden = false;
+        bannerLabel.textContent = label;
+        bannerMeta.textContent = meta || '';
+        if (railTitle) railTitle.textContent = 'Product locked';
+        if (railEmpty) railEmpty.hidden = true;
+        if (resultsContainer) resultsContainer.hidden = true;
+        if (railProductCard) {
+            railProductCard.hidden = false;
+            railProductName.textContent = label;
+            railProductMeta.textContent = meta || '';
+            if (imageUrl || lastProductImage) {
+                lastProductImage = imageUrl || lastProductImage;
+                railProductImg.hidden = false;
+                railProductImg.src = lastProductImage;
+                railProductImg.alt = label;
+            } else {
+                railProductImg.removeAttribute('src');
+                railProductImg.hidden = true;
+            }
+            railEndpoint.textContent = selectedBarcode.value
+                ? `OFF code · ${selectedBarcode.value}`
+                : 'Ready for analysis';
+        }
+        setApiState('ready', 'Ready');
+    }
+
+    function hideBanner() {
+        banner.hidden = true;
+        bannerLabel.textContent = 'Product ready';
+        bannerMeta.textContent = '';
+        lastProductImage = '';
+        showRailEmpty('No product yet', 'Matches and pack shots show up here.');
+        setApiState('idle', 'Idle');
+    }
+
+    function stopCamera() {
+        if (stream) stream.getTracks().forEach(track => track.stop());
+        stream = null;
+        if (video) video.srcObject = null;
+        if (cameraContainer) cameraContainer.hidden = true;
+        if (startCameraBtn) startCameraBtn.style.display = '';
+    }
+
+    function clearOtherMethods(except) {
+        if (except !== 'upload' && except !== 'camera') {
+            if (photoInput) photoInput.value = '';
+            if (previewImg) previewImg.removeAttribute('src');
+            if (imagePreview) imagePreview.hidden = true;
+            stopCamera();
+        }
+        if (except !== 'barcode' && manualBarcode) manualBarcode.value = '';
+        if (except !== 'search') {
+            if (productName) productName.value = '';
+            if (selectedBarcode) selectedBarcode.value = '';
+            if (resultsContainer) resultsContainer.hidden = true;
+            if (resultsList) resultsList.innerHTML = '';
+        }
+    }
+
+    function switchMethod(method) {
+        activeMethod = method;
+        document.querySelectorAll('.nf-method').forEach(tab => {
+            const on = tab.dataset.method === method;
+            tab.classList.toggle('is-active', on);
+            tab.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        document.querySelectorAll('.nf-panel').forEach(panel => {
+            const on = panel.dataset.panel === method;
+            panel.classList.toggle('is-active', on);
+            panel.hidden = !on;
+        });
+        if (method !== 'camera') stopCamera();
+        clearOtherMethods(method);
+        hideBanner();
+        if (method === 'search') {
+            showRailEmpty('Search', 'Type a name, then Search.');
+            setApiState('idle', 'Ready');
+        } else if (method === 'barcode') {
+            showRailEmpty('Barcode', 'Enter digits on the form.');
+        } else if (method === 'camera') {
+            showRailEmpty('Camera', 'Capture lands here.');
+        } else {
+            showRailEmpty('Upload', 'Drop a barcode photo.');
+        }
+        if (validationMsg) {
+            validationMsg.hidden = true;
+            validationMsg.textContent = '';
+        }
+    }
+
+    document.querySelectorAll('.nf-method').forEach(tab => {
+        tab.addEventListener('click', () => switchMethod(tab.dataset.method));
+    });
+
+    if (uploadZone) {
+        uploadZone.addEventListener('click', () => photoInput.click());
+        uploadZone.addEventListener('dragover', (e) => { e.preventDefault(); uploadZone.classList.add('is-drag'); });
+        uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('is-drag'));
+        uploadZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadZone.classList.remove('is-drag');
+            if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                photoInput.files = e.dataTransfer.files;
+                photoInput.dispatchEvent(new Event('change'));
+            }
+        });
+    }
 
     startCameraBtn.addEventListener('click', async () => {
         try {
-            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
             video.srcObject = stream;
-            cameraContainer.style.display = 'block';
+            cameraContainer.hidden = false;
             startCameraBtn.style.display = 'none';
-            imagePreview.style.display = 'none';
-            previewImg.src = '';
+            imagePreview.hidden = true;
+            previewImg.removeAttribute('src');
             photoInput.value = '';
         } catch (err) {
-            alert('Camera access denied or not supported on this device.');
+            validationMsg.hidden = false;
+            validationMsg.textContent = 'Camera access was denied or is not available. Try Upload or Barcode instead.';
         }
     });
 
     takePhotoBtn.addEventListener('click', () => {
         const context = canvas.getContext('2d');
         context.drawImage(video, 0, 0, canvas.width, canvas.height);
-
-        if (stream) {
-            stream.getTracks().forEach(track => track.stop());
-        }
-        video.srcObject = null;
-
+        stopCamera();
         canvas.toBlob(blob => {
             const file = new File([blob], 'photo.png', { type: 'image/png' });
             const dataTransfer = new DataTransfer();
             dataTransfer.items.add(file);
+            switchMethod('upload');
             photoInput.files = dataTransfer.files;
-            photoInput.dispatchEvent(new Event('change', { bubbles: true }));
             previewImg.src = URL.createObjectURL(file);
-            imagePreview.style.display = 'block';
+            imagePreview.hidden = false;
+            setBanner('Photo captured', 'Ready to analyze', previewImg.src);
         }, 'image/png');
-
-        cameraContainer.style.display = 'none';
-        startCameraBtn.style.display = 'inline-flex';
     });
 
-    closeCameraBtn.addEventListener('click', () => {
-        if (stream) {
-            stream.getTracks().forEach(track => track.stop());
-        }
-        video.srcObject = null;
-        cameraContainer.style.display = 'none';
-        startCameraBtn.style.display = 'inline-flex';
-    });
+    closeCameraBtn.addEventListener('click', stopCamera);
 
     function removeImage() {
         photoInput.value = '';
-        previewImg.src = '';
-        imagePreview.style.display = 'none';
+        previewImg.removeAttribute('src');
+        imagePreview.hidden = true;
+        hideBanner();
     }
+    if (removeImageBtn) removeImageBtn.addEventListener('click', removeImage);
+    window.removeImage = removeImage;
 
     photoInput.addEventListener('change', () => {
         if (photoInput.files && photoInput.files[0]) {
             const file = photoInput.files[0];
             previewImg.src = URL.createObjectURL(file);
-            imagePreview.style.display = 'block';
-
-            if (stream) {
-                stream.getTracks().forEach(track => track.stop());
-            }
-            video.srcObject = null;
-            cameraContainer.style.display = 'none';
-            startCameraBtn.style.display = 'inline-flex';
+            imagePreview.hidden = false;
+            stopCamera();
+            setBanner('Photo selected', file.name, previewImg.src);
         }
+    });
+
+    manualBarcode.addEventListener('input', () => {
+        const v = manualBarcode.value.trim();
+        if (v) setBanner('Barcode entered', v);
+        else hideBanner();
     });
 
     document.getElementById('searchProductBtn').addEventListener('click', async () => {
-        const productName = document.getElementById('product_name').value;
-        if (!productName.trim()) return;
-
-        const resultsContainer = document.getElementById('productResultsContainer');
-        const list = document.getElementById('productResultsList');
-        list.innerHTML = '<div class="product-result-card"><i class="fas fa-spinner fa-spin"></i><span>Searching…</span></div>';
-        resultsContainer.style.display = 'block';
-
-        const query = encodeURIComponent(productName);
-        const response = await fetch(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${query}&search_simple=1&action=process&json=1&page_size=5`);
-        const data = await response.json();
-
-        list.innerHTML = '';
-        if (!data.products || data.products.length === 0) {
-            list.innerHTML = '<div class="product-result-card"><span>No products found</span></div>';
+        const name = productName.value;
+        if (!name.trim()) {
+            validationMsg.hidden = false;
+            validationMsg.textContent = 'Enter a product name to search.';
             return;
         }
-
-        data.products.forEach((product, idx) => {
-            const name = product.product_name || 'Unnamed Product';
-            const barcode = product.code || '';
-            const brand = product.brands || 'Unknown brand';
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'product-result-card' + (idx === 0 ? ' is-selected' : '');
-            btn.innerHTML = `<i class="fas fa-box-open"></i><div><div class="prc-name">${name}</div><div class="prc-meta">${brand} · ${barcode}</div></div>`;
-            btn.addEventListener('click', () => {
-                list.querySelectorAll('.product-result-card').forEach(c => c.classList.remove('is-selected'));
-                btn.classList.add('is-selected');
-                document.getElementById('selected_barcode').value = barcode;
+        const list = resultsList;
+        const query = encodeURIComponent(name.trim());
+        const endpoint = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${query}&search_simple=1&action=process&json=1&page_size=5`;
+        list.innerHTML = '<div class="nf-result nf-result-status">Searching…</div>';
+        resultsContainer.hidden = false;
+        if (railEmpty) railEmpty.hidden = true;
+        if (railProductCard) railProductCard.hidden = true;
+        if (railTitle) railTitle.textContent = name.trim();
+        setApiState('loading', 'Querying…');
+        if (searchApiPill) {
+            const codeEl = searchApiPill.querySelector('code');
+            if (codeEl) codeEl.textContent = name.trim();
+        }
+        validationMsg.hidden = true;
+        try {
+            const response = await fetch(endpoint);
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            const data = await response.json();
+            list.innerHTML = '';
+            const count = (data.products && data.products.length) || 0;
+            if (!count) {
+                list.innerHTML = '<div class="nf-result nf-result-status">API returned 0 matches. Try another name or Barcode.</div>';
+                selectedBarcode.value = '';
+                setApiState('empty', '0 hits');
+                return;
+            }
+            setApiState('live', `${count} hits`);
+            if (searchApiPill) {
+                const codeEl = searchApiPill.querySelector('code');
+                if (codeEl) codeEl.textContent = `${count} hits`;
+            }
+            data.products.forEach((product) => {
+                const pname = product.product_name || 'Unnamed Product';
+                const barcode = product.code || '';
+                const brand = product.brands || 'Unknown brand';
+                const img = product.image_front_small_url || product.image_thumb_url || '';
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'nf-result';
+                btn.setAttribute('role', 'option');
+                btn.innerHTML = `${img ? `<img src="${img}" alt="" loading="lazy">` : '<div class="nf-result-ph" aria-hidden="true"></div>'}<div><strong>${pname}</strong><span>${brand} · ${barcode}</span><span class="nf-result-src">OFF API</span></div>`;
+                btn.addEventListener('click', () => {
+                    list.querySelectorAll('.nf-result').forEach(c => c.classList.remove('is-selected'));
+                    btn.classList.add('is-selected');
+                    selectedBarcode.value = barcode;
+                    setBanner(pname, brand + (barcode ? ' · ' + barcode : ''), img);
+                    if (railEndpoint) railEndpoint.textContent = barcode ? `code ${barcode}` : '';
+                    validationMsg.hidden = true;
+                });
+                list.appendChild(btn);
             });
-            list.appendChild(btn);
-        });
-
-        if (data.products[0]?.code) {
-            document.getElementById('selected_barcode').value = data.products[0].code;
+            selectedBarcode.value = '';
+            validationMsg.hidden = false;
+            validationMsg.textContent = 'Pick a match before analyzing.';
+        } catch (err) {
+            list.innerHTML = `<div class="nf-result nf-result-status">Search failed. Try again.</div>`;
+            setApiState('error', 'Unreachable');
         }
     });
 
-    /* ── Chip fields & pill selectors ── */
+    productName.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            document.getElementById('searchProductBtn').click();
+        }
+    });
+
+    clearProductBtn.addEventListener('click', () => {
+        clearOtherMethods(null);
+        hideBanner();
+    });
+
+    function hasProduct() {
+        if (photoInput.files && photoInput.files[0]) return true;
+        if (manualBarcode.value.trim()) return true;
+        if (selectedBarcode.value.trim()) return true;
+        return false;
+    }
+
+    uploadForm.addEventListener('submit', (e) => {
+        if (!hasProduct()) {
+            e.preventDefault();
+            validationMsg.hidden = false;
+            if (activeMethod === 'search') validationMsg.textContent = 'Search and select a product match first.';
+            else if (activeMethod === 'barcode') validationMsg.textContent = 'Enter a barcode number first.';
+            else if (activeMethod === 'camera') validationMsg.textContent = 'Capture a barcode photo first.';
+            else validationMsg.textContent = 'Upload a barcode photo first.';
+            return;
+        }
+        validationMsg.hidden = true;
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        if (analyzeBtn) {
+            analyzeBtn.disabled = true;
+            analyzeBtn.textContent = 'Analyzing…';
+        }
+    });
+
     const chipFields = ['dietary_style', 'dislikes', 'clinical_conditions', 'allergies', 'intolerances', 'medications', 'environmental_pref'];
-    const chipVariants = {
-        allergies: 'warn',
-        dislikes: 'warn',
-        environmental_pref: 'eco',
-    };
 
     function parseChipValue(raw) {
         if (!raw || !raw.trim()) return [];
@@ -596,19 +713,19 @@
         const cloud = document.getElementById(fieldId + '_cloud');
         if (!hidden || !cloud) return;
         const tags = parseChipValue(hidden.value);
-        const variant = chipVariants[fieldId] || '';
         cloud.innerHTML = '';
+        cloud.hidden = tags.length === 0;
         tags.forEach(tag => {
             const el = document.createElement('span');
-            el.className = 'chip-tag' + (variant ? ' chip-tag-' + variant : '');
-            el.innerHTML = `${tag}<button type="button" class="chip-tag-remove" aria-label="Remove">&times;</button>`;
-            el.querySelector('.chip-tag-remove').addEventListener('click', () => {
-                removeChip(fieldId, tag);
-            });
+            el.className = 'nf-tag' + (fieldId === 'allergies' || fieldId === 'dislikes' ? ' nf-tag-warn' : '');
+            el.innerHTML = `${tag}<button type="button" class="nf-tag-x" aria-label="Remove ${tag}">&times;</button>`;
+            el.querySelector('.nf-tag-x').addEventListener('click', () => removeChip(fieldId, tag));
             cloud.appendChild(el);
         });
-        document.querySelectorAll(`.chip-suggestions[data-for="${fieldId}"] .chip-suggest`).forEach(btn => {
-            btn.classList.toggle('is-active', tags.includes(btn.dataset.value));
+        document.querySelectorAll(`.nf-chips[data-for="${fieldId}"] .nf-chip`).forEach(btn => {
+            const on = tags.includes(btn.dataset.value);
+            btn.classList.toggle('is-active', on);
+            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
     }
 
@@ -632,19 +749,17 @@
 
     chipFields.forEach(fieldId => {
         syncChipField(fieldId);
-        document.querySelectorAll(`.chip-suggestions[data-for="${fieldId}"] .chip-suggest`).forEach(btn => {
+        document.querySelectorAll(`.nf-chips[data-for="${fieldId}"] .nf-chip`).forEach(btn => {
+            btn.setAttribute('aria-pressed', 'false');
             btn.addEventListener('click', () => {
                 const tags = parseChipValue(document.getElementById(fieldId).value);
-                if (tags.includes(btn.dataset.value)) {
-                    removeChip(fieldId, btn.dataset.value);
-                } else {
-                    addChip(fieldId, btn.dataset.value);
-                }
+                if (tags.includes(btn.dataset.value)) removeChip(fieldId, btn.dataset.value);
+                else addChip(fieldId, btn.dataset.value);
             });
         });
     });
 
-    document.querySelectorAll('.chip-add-input').forEach(input => {
+    document.querySelectorAll('.nf-add').forEach(input => {
         input.addEventListener('keydown', e => {
             if (e.key === 'Enter' || e.key === ',') {
                 e.preventDefault();
@@ -670,9 +785,8 @@
             pill.addEventListener('click', () => {
                 const isActive = pill.classList.contains('is-active');
                 pills.forEach(p => p.classList.remove('is-active'));
-                if (isActive) {
-                    hidden.value = '';
-                } else {
+                if (isActive) hidden.value = '';
+                else {
                     pill.classList.add('is-active');
                     hidden.value = pill.dataset.value;
                 }
@@ -682,6 +796,17 @@
 
     initPillGroup('activity_level_pills', 'activity_level');
     initPillGroup('eco_concern_pills', 'eco_score_concern_level');
+
+    /* One profile fact open at a time */
+    document.querySelectorAll('.nf-fact').forEach(fact => {
+        fact.addEventListener('toggle', () => {
+            if (!fact.open) return;
+            document.querySelectorAll('.nf-fact').forEach(other => {
+                if (other !== fact) other.open = false;
+            });
+        });
+    });
+})();
 </script>
 
 {% endblock %}

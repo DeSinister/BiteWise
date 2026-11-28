@@ -117,10 +117,10 @@ document.addEventListener('DOMContentLoaded', function() {
         if (file && file.type.startsWith('image/')) {
             const reader = new FileReader();
             reader.onload = function(e) {
-                if (previewImg && imagePreview && analyzeBtn) {
+                if (previewImg && imagePreview) {
                     previewImg.src = e.target.result;
+                    imagePreview.hidden = false;
                     imagePreview.style.display = 'block';
-                    analyzeBtn.disabled = false;
                 }
             };
             reader.readAsDataURL(file);
@@ -215,11 +215,14 @@ function openCamera() {
 function removeImage() {
     const imagePreview = document.getElementById('imagePreview');
     const photoInput = document.getElementById('photoInput');
-    const analyzeBtn = document.getElementById('analyzeBtn');
+    const previewImg = document.getElementById('previewImg');
     
-    if (imagePreview) imagePreview.style.display = 'none';
+    if (imagePreview) {
+        imagePreview.hidden = true;
+        imagePreview.style.display = 'none';
+    }
+    if (previewImg) previewImg.removeAttribute('src');
     if (photoInput) photoInput.value = '';
-    if (analyzeBtn) analyzeBtn.disabled = true;
 }
 
 // Utility functions for enhanced interactivity
@@ -551,10 +554,14 @@ function handleScroll() {
         element.style.transform = `translateY(${yPos}px) rotate(${scrolled * 0.1}deg)`;
     });
     
-    // Update navbar background opacity
-    const navbar = document.querySelector('.navbar');
-    const opacity = Math.min(scrolled / 100, 0.95);
-    navbar.style.background = `rgba(0, 0, 0, ${opacity})`;
+    // Leave theme-scan navbar alone; only dim the legacy dark home chrome
+    if (!document.body.classList.contains('theme-scan')) {
+        const navbar = document.querySelector('.navbar');
+        if (navbar) {
+            const opacity = Math.min(scrolled / 100, 0.95);
+            navbar.style.background = `rgba(0, 0, 0, ${opacity})`;
+        }
+    }
 }
 
 // Create animated particles for scan section

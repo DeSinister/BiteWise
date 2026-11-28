@@ -1,132 +1,62 @@
-
 {% extends 'base.html' %}
+
+{% block body_theme %}theme-scan{% endblock %}
+
 {% block content %}
-    <main>
-        <section class="hero-section">
-            <div class="hero-background">
-                <div class="floating-icons">
-                    <i class="fas fa-leaf"></i>
-                    <i class="fas fa-barcode"></i>
-                    <i class="fas fa-heart"></i>
-                    <i class="fas fa-globe"></i>
-                    <i class="fas fa-apple-alt"></i>
-                </div>
-            </div>
-            <div class="hero-content">
-                <h1 class="hero-title">
-                    <span class="title-line">Transform Your</span>
-                    <span class="title-line gradient-text">Food Journey</span>
-                    <span class="title-line">With AI Intelligence</span>
-                </h1>
-                <p class="hero-subtitle">Discover how BiteWise revolutionizes the way you understand, choose, and enjoy your food</p>
-                <div class="hero-cta">
-                    <a href="/upload#scan-form" class="btn btn-primary">
-                        <i class="fas fa-rocket"></i>
-                        Start Your Journey
-                    </a>
-                </div>
-            </div>
-            <div class="scroll-indicator">
-                <div class="scroll-line"></div>
-                <div class="scroll-text">Scroll to explore</div>
-            </div>
-        </section>
-        
-    <!-- Step 1: Scan -->
-    <section class="step-section scan-section" id="scan-section">
-        <div class="container">
-            <div class="step-content">
-                <div class="step-text">
-                    <h2 class="step-title">Simply Scan & Discover</h2>
-                    <p class="step-description">Point your camera at any food barcode and watch as BiteWise instantly reveals comprehensive insights about your food choices.</p>
-                    <div class="step-features">
-                        <div class="feature-item">
-                            <i class="fas fa-bolt feature-icon"></i>
-                            <span>Instant Recognition</span>
+<main class="nf-home">
+
+    <section class="nf-home-hero" aria-label="Bite Wise">
+        <div class="nf-home-hero-copy">
+            <p class="nf-brand nf-home-brand"><span class="nf-brand-bite">Bite</span> <span class="nf-brand-wise">Wise</span></p>
+            <h1 class="nf-home-title">Food analysis that fits you</h1>
+            <p class="nf-home-lede">Scan a product. Get nutrition, health, and eco scores shaped by your allergies, diet, and preferences.</p>
+            <a class="nf-cta nf-home-cta" href="{{ url_for('upload') }}#scan-form">Analyze a product</a>
+        </div>
+        <div class="nf-home-hero-visual">
+            <div class="phone-mockup" aria-hidden="true">
+                <div class="phone-screen">
+                    <div class="camera-viewfinder">
+                        <div class="scanning-overlay">
+                            <div class="scan-line"></div>
+                            <div class="corner corner-tl"></div>
+                            <div class="corner corner-tr"></div>
+                            <div class="corner corner-bl"></div>
+                            <div class="corner corner-br"></div>
                         </div>
-                        <div class="feature-item">
-                            <i class="fas fa-database feature-icon"></i>
-                            <span>Massive Food Database</span>
-                        </div>
-                        <div class="feature-item">
-                            <i class="fas fas fa-robot feature-icon"></i>
-                            <span>Powerful LLM (Claude) </span>
-                        </div>
-                    </div>
-                </div>
-                <div class="step-visual">
-                    <div class="phone-mockup">
-                        <div class="phone-screen">
-                            <div class="camera-viewfinder">
-                                <div class="scanning-overlay">
-                                    <div class="scan-line"></div>
-                                    <div class="corner corner-tl"></div>
-                                    <div class="corner corner-tr"></div>
-                                    <div class="corner corner-bl"></div>
-                                    <div class="corner corner-br"></div>
-                                </div>
-                                <div class="barcode-demo">
-                                    <div class="barcode-bars">
-                                        <div class="bar"></div>
-                                        <div class="bar"></div>
-                                        <div class="bar"></div>
-                                        <div class="bar"></div>
-                                        <div class="bar"></div>
-                                        <div class="bar"></div>
-                                        <div class="bar"></div>
-                                        <div class="bar"></div>
-                                    </div>
-                                    <div class="barcode-number">8901030896952</div>
-                                </div>
+                        <div class="barcode-demo">
+                            <div class="barcode-bars">
+                                <div class="bar"></div>
+                                <div class="bar"></div>
+                                <div class="bar"></div>
+                                <div class="bar"></div>
+                                <div class="bar"></div>
+                                <div class="bar"></div>
+                                <div class="bar"></div>
+                                <div class="bar"></div>
                             </div>
+                            <div class="barcode-number">8901030896952</div>
                         </div>
                     </div>
-                    <div class="scan-particles"></div>
                 </div>
             </div>
+            <div class="scan-particles"></div>
         </div>
     </section>
 
-
-    <!-- Step 3: AI Analysis -->
-    <section class="step-section ai-section">
-        <div class="container">
-            <div class="step-content">
-                <div class="step-text">
-                    <h2 class="step-title">AI-Powered Insights</h2>
-                    <p class="step-description">Advanced AI analysis on your food choices and personalized recommendations for your health, diet goals, and environmental impact.</p>
-                    <div class="ai-capabilities">
-                        <div class="capability-item">
-                            <div class="capability-icon">
-                                <i class="fas fa-brain"></i>
-                            </div>
-                            <div class="capability-content">
-                                <h4>Nutritional Analysis</h4>
-                                <p>Deep dive into macros, vitamins, and minerals</p>
-                            </div>
-                        </div>
-                        <div class="capability-item">
-                            <div class="capability-icon">
-                                <i class="fas fa-heartbeat"></i>
-                            </div>
-                            <div class="capability-content">
-                                <h4>Health Impact</h4>
-                                <p>Personalized health recommendations based on your profile</p>
-                            </div>
-                        </div>
-                        <div class="capability-item">
-                            <div class="capability-icon">
-                                <i class="fas fa-leaf"></i>
-                            </div>
-                            <div class="capability-content">
-                                <h4>Environmental Score</h4>
-                                <p>Carbon footprint and sustainability insights</p>
-                            </div>
-                        </div>
+    <section class="nf-home-panel" aria-label="AI insights">
+        <div class="nf-sheet nf-home-sheet">
+            <div class="nf-home-ai">
+                <div class="nf-home-ai-copy">
+                    <h2 class="nf-home-section-title">Personalized by AI</h2>
+                    <p class="nf-home-section-lede">Claude reads the product against your profile — allergies, medications, diet style, and how much eco impact matters to you.</p>
+                    <div class="nf-fact-table nf-home-facts">
+                        <div class="nf-fact-line"><span>Nutrition</span><span>Macros that matter</span></div>
+                        <div class="nf-fact-line"><span>Health</span><span>Profile-aware risks</span></div>
+                        <div class="nf-fact-line"><span>Environment</span><span>Impact you can weigh</span></div>
                     </div>
                 </div>
-                <div class="step-visual">
-                    <div class="ai-visualization">
+                <div class="nf-home-ai-visual">
+                    <div class="ai-visualization" aria-hidden="true">
                         <div class="ai-brain">
                             <div class="brain-core">
                                 <i class="fas fa-brain"></i>
@@ -180,141 +110,39 @@
         </div>
     </section>
 
-
-
-    <!-- Under the hood -->
-    <section class="about-stack">
-        <div class="container">
-            <header class="about-stack-header">
-                <span class="about-kicker">Under the hood</span>
-                <h2 class="about-stack-title">Real data in. Personalized scores out.</h2>
-                <p class="about-stack-lead">No fake dashboards. Just barcode lookup, your health profile, and Claude doing the analysis.</p>
-            </header>
-
-            <div class="about-pipeline">
-                <article class="pipeline-step">
-                    <div class="pipeline-num">01</div>
-                    <div class="pipeline-body">
-                        <h3>Capture</h3>
-                        <p>Camera scan, photo upload, manual barcode, or search by product name.</p>
-                    </div>
-                    <div class="pipeline-icon"><i class="fas fa-barcode"></i></div>
-                </article>
-                <div class="pipeline-connector" aria-hidden="true"></div>
-                <article class="pipeline-step">
-                    <div class="pipeline-num">02</div>
-                    <div class="pipeline-body">
-                        <h3>Lookup</h3>
-                        <p>Ingredients, nutrition, and eco data pulled from Open Food Facts.</p>
-                    </div>
-                    <div class="pipeline-icon"><i class="fas fa-database"></i></div>
-                </article>
-                <div class="pipeline-connector" aria-hidden="true"></div>
-                <article class="pipeline-step">
-                    <div class="pipeline-num">03</div>
-                    <div class="pipeline-body">
-                        <h3>Analyze</h3>
-                        <p>Claude scores the product against your diet, allergies, meds, and sustainability prefs.</p>
-                    </div>
-                    <div class="pipeline-icon"><i class="fas fa-brain"></i></div>
-                </article>
+    <section class="nf-home-panel" aria-label="Creator">
+        <div class="nf-sheet nf-home-sheet">
+            <p class="nf-label">Built by</p>
+            <h2 class="nf-home-section-title">Nishq Desai</h2>
+            <p class="nf-home-section-lede">Applied ML engineer in Toronto. Bite Wise is a full-stack demo: barcode vision, Open Food Facts, and Claude scoring in one app.</p>
+            <div class="nf-fact-table nf-home-facts">
+                <div class="nf-fact-line"><span>Research</span><span>WACV · ICPR · 100+ citations</span></div>
+                <div class="nf-fact-line"><span>Stack</span><span>Flask · OFF · Claude · Render</span></div>
+                <div class="nf-fact-line"><span>Status</span><span>Open to ML / AI roles</span></div>
             </div>
-
-            <div class="about-bento">
-                <div class="bento-card bento-wide">
-                    <i class="fas fa-heart-pulse"></i>
-                    <div>
-                        <h4>Profile-aware</h4>
-                        <p>Allergies, intolerances, clinical conditions, and medications actually change the output, not just generic nutrition tips.</p>
-                    </div>
-                </div>
-                <div class="bento-card">
-                    <i class="fas fa-leaf"></i>
-                    <div>
-                        <h4>Eco scoring</h4>
-                        <p>Environmental impact weighted by how much you care.</p>
-                    </div>
-                </div>
-                <div class="bento-card">
-                    <i class="fas fa-bolt"></i>
-                    <div>
-                        <h4>Live stack</h4>
-                        <p>Flask · Open Food Facts · Claude · deployed on Render.</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- Built by -->
-    <section class="about-creator">
-        <div class="container">
-            <div class="creator-card">
-                <div class="creator-main">
-                    <div class="creator-avatar" aria-hidden="true">ND</div>
-                    <div class="creator-copy">
-                        <span class="about-kicker">Built by</span>
-                        <h2 class="creator-name">Nishq Desai</h2>
-                        <p class="creator-role">Applied ML Engineer · Toronto</p>
-                        <p class="creator-bio">
-                            BiteWise is a full-stack portfolio project: barcode vision, product lookup, and LLM-powered scoring in one app.
-                            I build production ML systems; this is the demo I actually want to show recruiters.
-                        </p>
-                        <div class="creator-creds">
-                            <span class="cred-pill">WACV published</span>
-                            <span class="cred-pill">ICPR accepted</span>
-                            <span class="cred-pill">100+ citations</span>
-                            <span class="cred-pill">4+ yrs prod ML</span>
-                        </div>
-                        <div class="creator-links">
-                            <a href="https://desinister.github.io" target="_blank" rel="noopener noreferrer" class="creator-link creator-link-primary">
-                                <i class="fas fa-globe"></i> Portfolio
-                            </a>
-                            <a href="https://github.com/DeSinister" target="_blank" rel="noopener noreferrer" class="creator-link">
-                                <i class="fab fa-github"></i> GitHub
-                            </a>
-                            <a href="https://www.linkedin.com/in/nishq/" target="_blank" rel="noopener noreferrer" class="creator-link">
-                                <i class="fab fa-linkedin-in"></i> LinkedIn
-                            </a>
-                            <a href="https://scholar.google.ca/citations?user=m2uTpYIAAAAJ&hl=en&oi=ao" target="_blank" rel="noopener noreferrer" class="creator-link">
-                                <i class="fas fa-graduation-cap"></i> Scholar
-                            </a>
-                            <a href="mailto:n.desai@queensu.ca" class="creator-link">
-                                <i class="fas fa-envelope"></i> Email
-                            </a>
-                        </div>
-                    </div>
-                </div>
-                <aside class="creator-aside">
-                    <div class="creator-stat">
-                        <span class="creator-stat-val">CV + NLP</span>
-                        <span class="creator-stat-label">Research background</span>
-                    </div>
-                    <div class="creator-stat">
-                        <span class="creator-stat-val">End-to-end</span>
-                        <span class="creator-stat-label">Designed, built &amp; deployed solo</span>
-                    </div>
-                    <div class="creator-stat">
-                        <span class="creator-stat-val">Open to work</span>
-                        <span class="creator-stat-label">ML / AI engineering roles</span>
-                    </div>
-                </aside>
-            </div>
-        </div>
-    </section>
-
-    <!-- CTA -->
-    <section class="about-cta">
-        <div class="container">
-            <div class="about-cta-inner">
-                <h2>Grab something from your pantry and try it.</h2>
-                <p>Scan a barcode or search by name. Takes about 30 seconds.</p>
-                <a href="/upload#scan-form" class="btn btn-primary btn-large">
-                    <i class="fas fa-arrow-right"></i>
-                    Scan your first item
+            <div class="nf-home-contact-block">
+                <p class="nf-label">Contact</p>
+                <a class="nf-home-contact is-primary" href="mailto:n.desai@queensu.ca">
+                    <i class="fas fa-envelope" aria-hidden="true"></i>
+                    <span>n.desai@queensu.ca</span>
                 </a>
+                <div class="nf-home-links">
+                    <a class="nf-home-contact" href="https://desinister.github.io" target="_blank" rel="noopener noreferrer">Portfolio</a>
+                    <a class="nf-home-contact" href="https://github.com/DeSinister" target="_blank" rel="noopener noreferrer">GitHub</a>
+                    <a class="nf-home-contact" href="https://www.linkedin.com/in/nishq/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+                    <a class="nf-home-contact" href="https://scholar.google.ca/citations?user=m2uTpYIAAAAJ&hl=en&oi=ao" target="_blank" rel="noopener noreferrer">Scholar</a>
+                </div>
             </div>
         </div>
     </section>
-    </main>
-    {% endblock %}
+
+    <section class="nf-home-panel nf-home-end" aria-label="Start">
+        <div class="nf-sheet nf-home-sheet nf-home-cta-sheet">
+            <h2 class="nf-home-section-title">Grab something from your pantry</h2>
+            <p class="nf-home-section-lede">Scan a barcode or search by name. About thirty seconds to a personalized report.</p>
+            <a class="nf-cta nf-home-cta" href="{{ url_for('upload') }}#scan-form">Scan your first item</a>
+        </div>
+    </section>
+
+</main>
+{% endblock %}
