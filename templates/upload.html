@@ -606,7 +606,7 @@
         }
         const list = resultsList;
         const query = encodeURIComponent(name.trim());
-        const endpoint = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${query}&search_simple=1&action=process&json=1&page_size=5`;
+        const endpoint = `/api/product-search?q=${query}&page_size=5`;
         list.innerHTML = '<div class="nf-result nf-result-status">Searching…</div>';
         resultsContainer.hidden = false;
         if (railEmpty) railEmpty.hidden = true;
@@ -620,8 +620,8 @@
         validationMsg.hidden = true;
         try {
             const response = await fetch(endpoint);
-            if (!response.ok) throw new Error('HTTP ' + response.status);
-            const data = await response.json();
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(data.error || ('HTTP ' + response.status));
             list.innerHTML = '';
             const count = (data.products && data.products.length) || 0;
             if (!count) {
@@ -659,7 +659,7 @@
             validationMsg.hidden = false;
             validationMsg.textContent = 'Pick a match before analyzing.';
         } catch (err) {
-            list.innerHTML = `<div class="nf-result nf-result-status">Search failed. Try again.</div>`;
+            list.innerHTML = `<div class="nf-result nf-result-status">Search failed. Open Food Facts is busy — try again in a moment.</div>`;
             setApiState('error', 'Unreachable');
         }
     });

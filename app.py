@@ -1,8 +1,9 @@
-from flask import Flask, render_template, request, redirect, url_for, session, flash
+from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify
 from werkzeug.utils import secure_filename
 import os
 
 import re
+import time
 import pyzxing
 from PIL import Image
 import requests
@@ -81,16 +82,83 @@ OFF_HEADERS = {
     "User-Agent": "BiteWise/1.0 (https://bitewise-min.onrender.com; food analysis app)",
 }
 
+# Primary + fallback hosts — world.openfoodfacts.org intermittently returns 503.
+OFF_SEARCH_HOSTS = (
+    "https://world.openfoodfacts.org",
+    "https://world.openfoodfacts.net",
+)
+
+
+def _off_get(url, *, timeout=15, attempts=3):
+    """GET with short retries for transient OFF CDN / 503 failures."""
+    last_error = None
+    for attempt in range(attempts):
+        try:
+            response = requests.get(url, headers=OFF_HEADERS, timeout=timeout)
+            if response.status_code == 200:
+                return response
+            last_error = f"HTTP {response.status_code}"
+            if response.status_code not in {429, 500, 502, 503, 504}:
+                break
+        except requests.RequestException as exc:
+            last_error = str(exc)
+        time.sleep(0.35 * (attempt + 1))
+    raise RuntimeError(last_error or "Open Food Facts request failed")
+
+
+def search_open_food_facts(query: str, page_size: int = 5) -> dict:
+    q = (query or "").strip()
+    if not q:
+        return {"products": [], "count": 0, "error": "empty_query"}
+    page_size = max(1, min(int(page_size or 5), 20))
+    params = {
+        "search_terms": q,
+        "search_simple": 1,
+        "action": "process",
+        "json": 1,
+        "page_size": page_size,
+        "fields": "code,product_name,brands,image_front_small_url,image_thumb_url",
+    }
+    last_error = None
+    for host in OFF_SEARCH_HOSTS:
+        url = f"{host}/cgi/search.pl"
+        for attempt in range(3):
+            try:
+                response = requests.get(url, headers=OFF_HEADERS, params=params, timeout=15)
+                if response.status_code == 200:
+                    data = response.json()
+                    products = data.get("products") or []
+                    return {
+                        "products": products,
+                        "count": len(products),
+                        "source": host,
+                    }
+                last_error = f"{host} HTTP {response.status_code}"
+                if response.status_code not in {429, 500, 502, 503, 504}:
+                    break
+            except (requests.RequestException, ValueError, json.JSONDecodeError) as exc:
+                last_error = f"{host} {exc}"
+            time.sleep(0.35 * (attempt + 1))
+    return {"products": [], "count": 0, "error": last_error or "search_failed"}
+
 
 def fetch_product_info(barcode):
     url = f"https://world.openfoodfacts.org/api/v0/product/{barcode}.json"
-    response = requests.get(url, headers=OFF_HEADERS, timeout=15)
+    try:
+        response = _off_get(url, timeout=15, attempts=3)
+    except RuntimeError:
+        # One fallback host attempt for product lookup.
+        try:
+            response = _off_get(
+                f"https://world.openfoodfacts.net/api/v0/product/{barcode}.json",
+                timeout=15,
+                attempts=2,
+            )
+        except RuntimeError:
+            return {"error": "Failed to fetch product"}
 
-    if response.status_code != 200:
-        return {"error": "Failed to fetch product"}
-    
     data = response.json()
-    
+
     if data.get('status') != 1:
         return {"error": "Product not found"}
 
@@ -148,6 +216,24 @@ def fetch_product_info(barcode):
 @app.route('/')
 def home():
     return render_template('index.html')
+
+
+@app.route('/api/product-search')
+def product_search():
+    """Proxy Open Food Facts search with retries (avoids flaky browser→OFF 503s)."""
+    query = request.args.get('q', '')
+    try:
+        page_size = int(request.args.get('page_size', 5))
+    except (TypeError, ValueError):
+        page_size = 5
+    result = search_open_food_facts(query, page_size=page_size)
+    if result.get('error') == 'empty_query':
+        status = 400
+    elif result.get('error'):
+        status = 502
+    else:
+        status = 200
+    return jsonify(result), status
 
 
 def validate_profile_form(form):
