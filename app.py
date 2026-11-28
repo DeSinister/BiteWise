@@ -26,7 +26,7 @@ if not api_key:
 client = anthropic.Anthropic(api_key=api_key) if api_key else None
 
 # Override with CLAUDE_MODEL if you pin a specific snapshot in production.
-CLAUDE_MODEL = os.environ.get("CLAUDE_MODEL", "claude-sonnet-4-20250514")
+CLAUDE_MODEL = os.environ.get("CLAUDE_MODEL", "claude-sonnet-5")
 
 # Initialize DB once on startup
 def round_sig(x, sig=2):
