@@ -11,6 +11,8 @@ import uuid
 import json
 import anthropic
 
+from prompts import SYSTEM_PROMPT, build_user_message, validate_analysis_payload
+
 app = Flask(__name__, template_folder='templates')
 app.secret_key = os.environ.get('SECRET_KEY', 'fallback_secret_if_not_set')
 
@@ -22,6 +24,9 @@ api_key = os.environ.get('CLAUDE_API_KEY') or os.environ.get('ANTHROPIC_API_KEY'
 if not api_key:
     print("WARNING: No Claude API key found. Set CLAUDE_API_KEY or ANTHROPIC_API_KEY environment variable.")
 client = anthropic.Anthropic(api_key=api_key) if api_key else None
+
+# Override with CLAUDE_MODEL if you pin a specific snapshot in production.
+CLAUDE_MODEL = os.environ.get("CLAUDE_MODEL", "claude-sonnet-4-20250514")
 
 # Initialize DB once on startup
 def round_sig(x, sig=2):
@@ -211,103 +216,24 @@ def check_existing_log(barcode_number, logs):
 
 
 
-def construct_dietary_prompt(user_profile: dict, product_profile_dict) -> str:
-    activity_level = user_profile.get("activity_level", "none")
-    clinical_conditions = user_profile.get("clinical_conditions", "none")
-    medications = user_profile.get("medications", "none")
-    dietary_style = user_profile.get("dietary_style", "none")
-    allergies = user_profile.get("allergies", "none")
-    intolerances = user_profile.get("intolerances", "none")
-    dislikes = user_profile.get("dislikes", "none")
-    environmental_pref = user_profile.get("environmental_pref", "none")
-    eco_score_concern_level = user_profile.get("eco_score_concern_level", "none")
-    product_input = product_profile_dict.copy()
-    product_input.pop('images', None)
-    prompt = f"""
-You are a clinical dietary safety assistant. A user has specific health conditions and preferences. Based on the provided product data, analyze the product and return structured JSON insights.
+def extract_json_object(response_text: str) -> dict:
+    """Parse model text into JSON, tolerating accidental markdown fences."""
+    text = (response_text or "").strip()
+    if not text:
+        raise ValueError("No text content returned from Claude.")
 
-User Profile:
-* Activity Level: {activity_level}
-* Conditions: {clinical_conditions}
-* Medications: {medications}
-* Diet: {dietary_style}
-* Allergies: {allergies}
-* Intolerances: {intolerances}
-* Dislikes: {dislikes}
-* Preferences: {environmental_pref}
-* Environmental Concern Level: {eco_score_concern_level}
+    if "```json" in text:
+        text = text.split("```json", 1)[1].split("```", 1)[0].strip()
+    elif text.startswith("```"):
+        text = text.split("```", 1)[1].split("```", 1)[0].strip()
 
-Product: {product_input}
-
-Instructions:
-1. Use OpenFoodFacts fields wherever possible (ingredients_text, allergens, allergens_tags, nutriments, nova_group, ecoscore).
-2. If a value is missing, incomplete, or in another language, use general knowledge to estimate and say so in the reason.
-3. Base environmental score on packaging, origin, processing level, and ingredient type when CO2/water data is unavailable.
-4. For each score (nutrition, health, environment), select exactly one category from the provided list.
-5. In each reason, briefly justify the score and mention profile-specific risks when relevant.
-
-CRITICAL SAFETY RULES (mandatory):
-A. ALLERGIES: If the product contains, may contain, or likely contains any listed allergen, add a "warnings" entry with lvl "h". Name the allergen and the ingredient source. Never skip a true allergy match.
-B. INTOLERANCES: If the product conflicts with a listed intolerance (e.g., lactose + dairy), add a "warnings" entry with lvl "m" or "h".
-C. MEDICATIONS: If medications are listed, check for known nutrient/ingredient interactions and warn explicitly:
-   - Metformin / insulin / diabetes meds + high sugar → lvl "m" or "h", cite glucose impact
-   - Warfarin + vitamin K-rich foods (leafy greens, some fortified grains) → lvl "m" or "h"
-   - ACE inhibitors / ARBs + high potassium foods → lvl "m"
-   - MAO inhibitors + tyramine-rich aged/fermented foods → lvl "h"
-   - Statins + grapefruit → lvl "h"
-   - Lithium + low-sodium or high-sodium swings → lvl "m"
-D. CLINICAL CONDITIONS: Warn when the product conflicts with listed conditions:
-   - Diabetes / prediabetes + high sugar or refined carbs → lvl "m" or "h"
-   - Celiac / gluten sensitivity + wheat, barley, rye, gluten → lvl "h"
-   - Hypertension + high sodium → lvl "m"
-   - Heart disease / high cholesterol + high saturated fat or trans fat → lvl "m"
-   - Kidney disease + high potassium, phosphorus, or protein load → lvl "m"
-   - Gout + high purine / organ meats / heavy alcohol bases → lvl "m"
-E. DIET STYLE: Vegan, vegetarian, keto, halal, paleo, etc. → warn on direct conflicts (lvl "m").
-F. DISLIKES / ENVIRONMENTAL PREFS: warn only when applicable (lvl "l" or "m").
-G. If allergies, intolerances, medications, or conditions are empty/none, do not invent medical warnings.
-H. When any rule A–E applies, you MUST include at least one entry in "warnings". Safety warnings belong in "warnings", not only in score reasons.
-I. Severity guide: "h" = immediate safety (allergy, dangerous interaction), "m" = significant clinical/diet conflict, "l" = minor preference mismatch.
-J. Do not flag soy, milk, nuts, etc. unless they appear in the user profile or conflict with diet/conditions.
-
-11. Return ONLY JSON in the format:
-
-{{
-  "warnings": [{{"msg": "...", "lvl": "l|m|h"}} ],
-  "storage_warnings": [{{"msg": "...", "lvl": "l|m|h"}} ],
-  "scores": {{
-    "nutrition": {{"category": "<one category>", "reason": "..."}},
-    "health": {{"category": "<one category>", "reason": "..."}},
-    "environment": {{"category": "<one category>", "reason": "..."}}
-  }}
-}}
-
-Scoring Categories (Use Exactly One Per Score):
-* Very Very Low
-* Very Low
-* Low
-* Low-Medium
-* Medium Low
-* Below Medium
-* Slightly Below Medium
-* Slightly Above Medium
-* Above Medium
-* Medium
-* Medium High
-* Slightly Above High
-* Above High
-* High
-* Very High
-* Very Very High
-* Excellent
-* Outstanding
-* Near Perfect
-* Perfect
-""".strip()
-
-    return prompt
-
-
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        start, end = text.find("{"), text.rfind("}")
+        if start == -1 or end == -1 or end <= start:
+            raise
+        return json.loads(text[start : end + 1])
 
 
 class LLMProcessingError(Exception):
@@ -350,40 +276,31 @@ def upload():
         info = fetch_product_info(barcode_number)
         if 'error' in info:
                 return render_template('upload.html', error=f"Product ({barcode_number}) Something went wrong: {str(info['error'])}")
-        prompt = construct_dietary_prompt(user_dietary_profile, info)
-        print("GOT THIS PROMPT: ", prompt)
+        user_message = build_user_message(user_dietary_profile, info)
         try:
             if not client:
                 raise Exception("Claude API client not initialized. Please set CLAUDE_API_KEY environment variable.")
-            
+
             llm_response = client.messages.create(
-                    model="claude-sonnet-5",
-                    max_tokens=4096,
-                    messages=[{
-                        "role": "user",
-                        "content": prompt
-                    }]
-                )
+                model=CLAUDE_MODEL,
+                max_tokens=4096,
+                temperature=0.2,
+                system=SYSTEM_PROMPT,
+                messages=[{
+                    "role": "user",
+                    "content": user_message,
+                }],
+            )
             response_text = "".join(
                 block.text for block in llm_response.content if getattr(block, "type", None) == "text"
             ).strip()
-            if not response_text:
-                raise ValueError("No text content returned from Claude.")
-            print("RAW RESPONSE: ", response_text)
-            
-            # Strip markdown code blocks if present
-            if "```json" in response_text:
-                response_text = response_text.split("```json")[1].split("```")[0].strip()
-            elif "```" in response_text:
-                response_text = response_text.split("```")[1].split("```")[0].strip()
-            
-            llm_powered_scores = json.loads(response_text)
+            llm_powered_scores = validate_analysis_payload(extract_json_object(response_text))
             print("GOT THIS RESPONSE: ", llm_powered_scores, type(llm_powered_scores))
         except Exception as e:
             print(f"ERROR in AI processing: {type(e).__name__}: {str(e)}")
             import traceback
             traceback.print_exc()
-            
+
             info['nutrition_score'] = info['tabulated_score']
             info['nutrition_score_desc'] = "Sorry, information not available"
             info['health_score'] = 0
@@ -394,29 +311,6 @@ def upload():
                 info['conservation_conditions'] = 'm'+ ', '.join(info['conservation_conditions'])
             info['other_info'] = ""
             return render_template('result.html', result=info, error=f"Sorry, AI insights not available. Please check if CLAUDE_API_KEY is set.")
-        # llm_powered_scores =  {
-        #     "warnings": [
-        #             {
-        #             "msg": "This product contains wheat, which may not be suitable for Jain diets.",
-        #             "lvl": "m"
-        #             }
-        #         ],
-        #         "storage_warnings": [],
-        #         "scores": {
-        #             "nutrition": {
-        #             "category": "Above Medium",
-        #             "reason": "The product has a good balance of nutrients, with a moderately high calorie content (220 kcal per 100g), moderate fat (10g per 100g), and reasonable protein (5.5g per 100g) and fiber (3.3g per 100g) levels. The Nutri-Score of 'A' indicates it is a relatively healthy option."
-        #             },
-        #             "health": {
-        #             "category": "Medium",
-        #             "reason": "While the product is generally healthy, it contains wheat flour, which may not be suitable for Jain diets. Additionally, the high carbohydrate content (24g per 100g) may not be ideal for a keto diet. Some ingredients like cumin, coriander, and chili powder could potentially interact with certain medications, so caution may be required."
-        #             },
-        #             "environment": {
-        #             "category": "Below Medium",
-        #             "reason": "The product has a relatively high environmental impact, with an Eco-Score of 'F' and a high carbon footprint (23 kgCO2e per 100g). The mixed plastic packaging is also not very eco-friendly. While the product is palm oil-free, the processing and transport of the ingredients likely contribute to its environmental burden."
-        #             }
-        #         }
-        #     }
 
         score_map = {
                     "Very Very Low": 0,
@@ -456,6 +350,10 @@ def upload():
                 info['other_info'] = ";".join([x['lvl'][0] + x['msg'] for x in info['other_info']])
             else:
                 info['other_info'] = 'lComplete User Profile to get more insights'
+            # Surface model disclaimer as a low-severity insight when present.
+            disclaimer = str(llm_powered_scores.get("disclaimer") or "").strip()
+            if disclaimer:
+                info['other_info'] = (info['other_info'] + ";" if info['other_info'] else "") + "l" + disclaimer
         except Exception as e:
             return render_template('result.html', result=info, error=f"Error While Mapping Data {e}")
         return render_template('result.html', result=info, success="Item Found")
