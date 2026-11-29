@@ -11,3 +11,5 @@ __pycache__/
 *.log
 .pytest_cache/
 .mypy_cache/
+data/usage_stats.json
+data/usage_stats.json.tmp
