@@ -13,12 +13,53 @@ import json
 import anthropic
 
 from prompts import SYSTEM_PROMPT, build_user_message, validate_analysis_payload
+import usage_stats
 
 app = Flask(__name__, template_folder='templates')
 app.secret_key = os.environ.get('SECRET_KEY', 'fallback_secret_if_not_set')
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 app.config['UPLOAD_FOLDER'] = os.path.join(BASE_DIR, 'static', 'uploads')
+USAGE_STATS_PATH = usage_stats.stats_file_path(BASE_DIR)
+VISITOR_COOKIE = "bw_visitor_id"
+VISITOR_COOKIE_MAX_AGE = 60 * 60 * 24 * 400  # ~13 months
+
+
+def _touch_visitor_from_request():
+    raw = request.cookies.get(VISITOR_COOKIE)
+    if usage_stats.is_valid_visitor_id(raw):
+        usage_stats.record_visitor(USAGE_STATS_PATH, raw)
+
+
+@app.before_request
+def _usage_track_visit():
+    if request.path == "/api/stats":
+        return None
+    _touch_visitor_from_request()
+    return None
+
+
+@app.after_request
+def _usage_visitor_cookie(response):
+    if request.path == "/api/stats":
+        return response
+    content_type = response.content_type or ""
+    if "text/html" not in content_type:
+        return response
+    raw = request.cookies.get(VISITOR_COOKIE)
+    if usage_stats.is_valid_visitor_id(raw):
+        return response
+    visitor_id = str(uuid.uuid4())
+    response.set_cookie(
+        VISITOR_COOKIE,
+        visitor_id,
+        max_age=VISITOR_COOKIE_MAX_AGE,
+        httponly=True,
+        samesite="Lax",
+        secure=request.is_secure,
+    )
+    usage_stats.record_visitor(USAGE_STATS_PATH, visitor_id)
+    return response
 
 # Check for API key
 api_key = os.environ.get('CLAUDE_API_KEY') or os.environ.get('ANTHROPIC_API_KEY')
@@ -218,6 +259,13 @@ def home():
     return render_template('index.html')
 
 
+@app.route('/api/stats')
+def api_stats():
+    """Public running usage counters (unique visitors & completed analyses)."""
+    data = usage_stats.read_stats(USAGE_STATS_PATH)
+    return jsonify(usage_stats.public_snapshot(data))
+
+
 @app.route('/api/product-search')
 def product_search():
     """Proxy Open Food Facts search with retries (avoids flaky browser→OFF 503s)."""
@@ -395,6 +443,7 @@ def upload():
             if type(info['conservation_conditions']) == list:
                 info['conservation_conditions'] = 'm'+ ', '.join(info['conservation_conditions'])
             info['other_info'] = ""
+            usage_stats.record_analysis(USAGE_STATS_PATH)
             return render_template('result.html', result=info, error=f"Sorry, AI insights not available. Please check if CLAUDE_API_KEY is set.")
 
         score_map = {
@@ -440,7 +489,9 @@ def upload():
             if disclaimer:
                 info['other_info'] = (info['other_info'] + ";" if info['other_info'] else "") + "l" + disclaimer
         except Exception as e:
+            usage_stats.record_analysis(USAGE_STATS_PATH)
             return render_template('result.html', result=info, error=f"Error While Mapping Data {e}")
+        usage_stats.record_analysis(USAGE_STATS_PATH)
         return render_template('result.html', result=info, success="Item Found")
     return render_template('upload.html', error=error, success="", log_id=None)
 
