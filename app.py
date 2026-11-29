@@ -33,7 +33,7 @@ def _touch_visitor_from_request():
 
 @app.before_request
 def _usage_track_visit():
-    if request.path == "/api/stats":
+    if request.path in ("/api/stats", "/api/stat"):
         return None
     _touch_visitor_from_request()
     return None
@@ -41,7 +41,7 @@ def _usage_track_visit():
 
 @app.after_request
 def _usage_visitor_cookie(response):
-    if request.path == "/api/stats":
+    if request.path in ("/api/stats", "/api/stat"):
         return response
     content_type = response.content_type or ""
     if "text/html" not in content_type:
@@ -260,6 +260,7 @@ def home():
 
 
 @app.route('/api/stats')
+@app.route('/api/stat')
 def api_stats():
     """Public running usage counters (unique visitors & completed analyses)."""
     data = usage_stats.read_stats(USAGE_STATS_PATH)
