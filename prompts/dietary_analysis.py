@@ -173,6 +173,9 @@ def build_user_message(user_profile: dict, product_profile: dict) -> str:
         "environmental_pref": _clean_field(user_profile.get("environmental_pref")),
         "eco_score_concern_level": _clean_field(user_profile.get("eco_score_concern_level")),
     }
+    narrative = str(user_profile.get("profile_narrative") or "").strip()
+    if narrative:
+        profile["profile_narrative"] = narrative
 
     product = dict(product_profile)
     product.pop("images", None)

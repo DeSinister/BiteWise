@@ -354,6 +354,7 @@ Not available
         body: JSON.stringify({
             mode: mode,
             profile: ctx.profile,
+            profile_narrative: (ctx.profile && ctx.profile.profile_narrative) || '',
             product_intent: ctx.product_intent,
             recent_search: ctx.recent_search || ctx.selected_product_name,
             selected_product_name: ctx.selected_product_name,

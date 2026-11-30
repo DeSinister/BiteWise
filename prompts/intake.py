@@ -203,10 +203,12 @@ def infer_suggestion_mode(
     product_intent: str = "",
     recent_search: str = "",
     selected_product_name: str = "",
+    profile_narrative: str = "",
 ) -> str:
-    has_profile = any((v or "").strip() for v in (profile or {}).values()) or bool(
+    narrative = (profile_narrative or (profile or {}).get("profile_narrative") or "").strip()
+    has_profile = any((v or "").strip() for k, v in (profile or {}).items() if k != "profile_narrative") or bool(
         (product_intent or "").strip()
-    )
+    ) or bool(narrative)
     has_search = bool(
         (recent_search or "").strip() or (selected_product_name or "").strip()
     )
@@ -299,11 +301,16 @@ def build_suggest_products_message(
     selected_product_name: str = "",
     exclude_barcode: str = "",
     exclude_name: str = "",
+    profile_narrative: str = "",
 ) -> str:
     mode = normalize_suggestion_mode(mode)
+    profile_block = dict(profile or {})
+    narrative = (profile_narrative or profile_block.pop("profile_narrative", "") or "").strip()
+    if narrative:
+        profile_block["profile_narrative"] = narrative
     ctx = {
         "suggestion_mode": mode,
-        "profile": profile,
+        "profile": profile_block,
         "product_intent": product_intent or None,
         "recent_search": recent_search or None,
         "selected_product_name": selected_product_name or None,

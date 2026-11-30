@@ -405,19 +405,38 @@ def _search_alternatives_for_miss(original_query: str) -> list[dict]:
     return _heuristic_search_alternatives(original_query)
 
 
+PROFILE_FIELD_KEYS = (
+    "activity_level",
+    "dietary_style",
+    "clinical_conditions",
+    "medications",
+    "allergies",
+    "intolerances",
+    "dislikes",
+    "environmental_pref",
+    "eco_score_concern_level",
+    "profile_narrative",
+)
+
+
 def _profile_from_request_body(data: dict | None) -> dict:
     data = data or {}
-    return {
-        "activity_level": (data.get("activity_level") or "").strip(),
-        "dietary_style": (data.get("dietary_style") or "").strip(),
-        "clinical_conditions": (data.get("clinical_conditions") or "").strip(),
-        "medications": (data.get("medications") or "").strip(),
-        "allergies": (data.get("allergies") or "").strip(),
-        "intolerances": (data.get("intolerances") or "").strip(),
-        "dislikes": (data.get("dislikes") or "").strip(),
-        "environmental_pref": (data.get("environmental_pref") or "").strip(),
-        "eco_score_concern_level": (data.get("eco_score_concern_level") or "").strip(),
-    }
+    out = {k: (data.get(k) or "").strip() for k in PROFILE_FIELD_KEYS if k != "profile_narrative"}
+    out["profile_narrative"] = (data.get("profile_narrative") or "").strip()
+    return out
+
+
+def _profile_from_form(form) -> dict:
+    out = {k: (form.get(k) or "").strip() for k in PROFILE_FIELD_KEYS if k != "profile_narrative"}
+    out["profile_narrative"] = (form.get("profile_narrative") or "").strip()
+    return out
+
+
+def _profile_has_requirements(profile: dict, *, product_intent: str = "") -> bool:
+    profile = profile or {}
+    narrative = (profile.get("profile_narrative") or "").strip()
+    structured = any((profile.get(k) or "").strip() for k in PROFILE_FIELD_KEYS if k != "profile_narrative")
+    return structured or bool(narrative) or bool((product_intent or "").strip())
 
 
 @app.route("/api/profile-from-text", methods=["POST"])
@@ -467,6 +486,8 @@ def suggest_products():
     """Stream personalized product suggestions verified via Open Food Facts."""
     payload = request.get_json(silent=True) or {}
     profile = _profile_from_request_body(payload.get("profile"))
+    narrative = (payload.get("profile_narrative") or profile.get("profile_narrative") or "").strip()
+    profile["profile_narrative"] = narrative
     product_intent = (payload.get("product_intent") or "").strip()
     recent_search = (payload.get("recent_search") or "").strip()
     selected_product_name = (payload.get("selected_product_name") or "").strip()
@@ -508,9 +529,7 @@ def suggest_products():
             yield ndjson_line({"phase": "done"})
             return
 
-        if mode == "profile_only" and not (
-            any(v for v in profile.values() if v) or product_intent
-        ):
+        if mode == "profile_only" and not _profile_has_requirements(profile, product_intent=product_intent):
             yield ndjson_line(
                 {
                     "phase": "error",
@@ -555,6 +574,7 @@ def suggest_products():
                     selected_product_name=selected_product_name,
                     exclude_barcode=exclude_barcode,
                     exclude_name=exclude_name,
+                    profile_narrative=narrative,
                 ),
                 max_tokens=1024,
             )
@@ -845,10 +865,7 @@ def post_analyze_suggest_mode(
     product_intent: str = "",
 ) -> str:
     """After analyze: profile → similar + goal fits; else search-only similars."""
-    has_profile = any((v or "").strip() for v in (profile or {}).values()) or bool(
-        (product_intent or "").strip()
-    )
-    if has_profile:
+    if _profile_has_requirements(profile, product_intent=product_intent):
         return "full"
     return "search_only"
 
@@ -884,17 +901,7 @@ def upload():
     error = ""
 
     if request.method == 'POST':
-        user_dietary_profile = {
-            'activity_level': request.form.get('activity_level', ''),
-            'dietary_style': request.form.get('dietary_style', ''),
-            'clinical_conditions': request.form.get('clinical_conditions', ''),
-            'medications': request.form.get('medications', ''),
-            'allergies': request.form.get('allergies', ''),
-            'intolerances': request.form.get('intolerances', ''),
-            'dislikes': request.form.get('dislikes', ''),
-            'environmental_pref': request.form.get('environmental_pref', ''),
-            'eco_score_concern_level': request.form.get('eco_score_concern_level', '')
-        }
+        user_dietary_profile = _profile_from_form(request.form)
         product_intent = request.form.get('product_intent', '').strip()
         recent_search = request.form.get('recent_search', '').strip()
         print("SAMPLE:")
@@ -905,7 +912,8 @@ def upload():
             return render_template(
                 'upload.html',
                 error='Pick a product first (Search, Barcode, Upload, or Camera), then Analyze. '
-                'If you only filled your profile, use Find products for my profile to choose one.',
+                'If you only described your needs, press Analyze and we’ll fetch matching products in the rail.',
+                profile_narrative=user_dietary_profile.get('profile_narrative', ''),
             )
 
         if file:
@@ -1022,7 +1030,13 @@ def upload():
             recent_search=recent_search,
             success="Item Found",
         )
-    return render_template('upload.html', error=error, success="", log_id=None)
+    return render_template(
+        'upload.html',
+        error=error,
+        success="",
+        log_id=None,
+        profile_narrative=request.args.get('profile_narrative', ''),
+    )
 
 
 if __name__ == '__main__':

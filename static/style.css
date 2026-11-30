@@ -5881,6 +5881,11 @@ body.theme-scan .brand-text {
     outline-offset: 2px;
 }
 
+.nf-intake-optional {
+    font-weight: 500;
+    text-transform: lowercase;
+}
+
 .nf-post-suggest-form {
     margin: 0;
     padding: 0;
