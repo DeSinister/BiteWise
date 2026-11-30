@@ -6,10 +6,24 @@ from .dietary_analysis import (
     build_user_message,
     validate_analysis_payload,
 )
+from .intake import (
+    PROFILE_EXTRACT_SYSTEM,
+    SUGGEST_PRODUCTS_SYSTEM,
+    build_profile_extract_message,
+    build_suggest_products_message,
+    validate_extracted_profile,
+    validate_suggestion_queries,
+)
 
 __all__ = [
     "SCORE_CATEGORIES",
     "SYSTEM_PROMPT",
     "build_user_message",
     "validate_analysis_payload",
+    "PROFILE_EXTRACT_SYSTEM",
+    "SUGGEST_PRODUCTS_SYSTEM",
+    "build_profile_extract_message",
+    "build_suggest_products_message",
+    "validate_extracted_profile",
+    "validate_suggestion_queries",
 ]

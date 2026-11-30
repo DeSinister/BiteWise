@@ -1,4 +1,15 @@
-from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify
+from flask import (
+    Flask,
+    Response,
+    render_template,
+    request,
+    redirect,
+    url_for,
+    session,
+    flash,
+    jsonify,
+    stream_with_context,
+)
 from werkzeug.utils import secure_filename
 import os
 
@@ -12,7 +23,17 @@ import uuid
 import json
 import anthropic
 
-from prompts import SYSTEM_PROMPT, build_user_message, validate_analysis_payload
+from prompts import (
+    SYSTEM_PROMPT,
+    build_user_message,
+    validate_analysis_payload,
+    PROFILE_EXTRACT_SYSTEM,
+    SUGGEST_PRODUCTS_SYSTEM,
+    build_profile_extract_message,
+    build_suggest_products_message,
+    validate_extracted_profile,
+    validate_suggestion_queries,
+)
 import usage_stats
 
 app = Flask(__name__, template_folder='templates')
@@ -265,6 +286,161 @@ def api_stats():
     """Public running usage counters (unique visitors & completed analyses)."""
     data = usage_stats.read_stats(USAGE_STATS_PATH)
     return jsonify(usage_stats.public_snapshot(data))
+
+
+def _claude_json(system_prompt: str, user_message: str, *, max_tokens: int = 1024) -> dict:
+    if not client:
+        raise LLMProcessingError(
+            "Claude API client not initialized. Set CLAUDE_API_KEY or ANTHROPIC_API_KEY."
+        )
+    llm_response = client.messages.create(
+        model=CLAUDE_MODEL,
+        max_tokens=max_tokens,
+        system=system_prompt,
+        messages=[{"role": "user", "content": user_message}],
+    )
+    response_text = "".join(
+        block.text for block in llm_response.content if getattr(block, "type", None) == "text"
+    ).strip()
+    return extract_json_object(response_text)
+
+
+def _profile_from_request_body(data: dict | None) -> dict:
+    data = data or {}
+    return {
+        "activity_level": (data.get("activity_level") or "").strip(),
+        "dietary_style": (data.get("dietary_style") or "").strip(),
+        "clinical_conditions": (data.get("clinical_conditions") or "").strip(),
+        "medications": (data.get("medications") or "").strip(),
+        "allergies": (data.get("allergies") or "").strip(),
+        "intolerances": (data.get("intolerances") or "").strip(),
+        "dislikes": (data.get("dislikes") or "").strip(),
+        "environmental_pref": (data.get("environmental_pref") or "").strip(),
+        "eco_score_concern_level": (data.get("eco_score_concern_level") or "").strip(),
+    }
+
+
+@app.route("/api/profile-from-text", methods=["POST"])
+def profile_from_text():
+    """Map free-text or dictated profile description into form fields."""
+    payload = request.get_json(silent=True) or {}
+    text = (payload.get("text") or "").strip()
+    if not text:
+        return jsonify({"error": "empty_text"}), 400
+    if len(text) > 4000:
+        return jsonify({"error": "text_too_long"}), 400
+    try:
+        raw = _claude_json(
+            PROFILE_EXTRACT_SYSTEM,
+            build_profile_extract_message(text),
+            max_tokens=768,
+        )
+        profile = validate_extracted_profile(raw)
+        has_any = any(
+            profile.get(k)
+            for k in (
+                "allergies",
+                "intolerances",
+                "dietary_style",
+                "dislikes",
+                "clinical_conditions",
+                "medications",
+                "environmental_pref",
+                "activity_level",
+                "eco_score_concern_level",
+                "product_intent",
+            )
+        )
+        if not has_any:
+            return jsonify({"error": "nothing_extracted", "profile": profile}), 422
+        return jsonify({"profile": profile})
+    except LLMProcessingError as exc:
+        return jsonify({"error": str(exc)}), 503
+    except (ValueError, json.JSONDecodeError) as exc:
+        return jsonify({"error": f"parse_failed: {exc}"}), 502
+    except Exception as exc:
+        return jsonify({"error": f"llm_failed: {exc}"}), 502
+
+
+@app.route("/api/suggest-products", methods=["POST"])
+def suggest_products():
+    """Stream personalized product suggestions verified via Open Food Facts."""
+    payload = request.get_json(silent=True) or {}
+    profile = _profile_from_request_body(payload.get("profile"))
+    product_intent = (payload.get("product_intent") or "").strip()
+    recent_search = (payload.get("recent_search") or "").strip()
+    selected_product_name = (payload.get("selected_product_name") or "").strip()
+
+    def ndjson_line(obj: dict) -> str:
+        return json.dumps(obj, ensure_ascii=False) + "\n"
+
+    def generate():
+        yield ndjson_line({"phase": "starting"})
+        try:
+            raw = _claude_json(
+                SUGGEST_PRODUCTS_SYSTEM,
+                build_suggest_products_message(
+                    profile,
+                    product_intent=product_intent,
+                    recent_search=recent_search,
+                    selected_product_name=selected_product_name,
+                ),
+                max_tokens=1024,
+            )
+            queries = validate_suggestion_queries(raw)
+        except LLMProcessingError as exc:
+            yield ndjson_line({"phase": "error", "error": str(exc)})
+            yield ndjson_line({"phase": "done"})
+            return
+        except Exception as exc:
+            yield ndjson_line({"phase": "error", "error": str(exc)})
+            yield ndjson_line({"phase": "done"})
+            return
+
+        if not queries:
+            yield ndjson_line({"phase": "error", "error": "no_queries"})
+            yield ndjson_line({"phase": "done"})
+            return
+
+        for item in queries:
+            query = item["query"]
+            kind = item["kind"]
+            why = item.get("why") or ""
+            yield ndjson_line(
+                {"phase": "fetching", "query": query, "kind": kind, "why": why}
+            )
+            try:
+                result = search_open_food_facts(query, page_size=3)
+                products = result.get("products") or []
+                if products:
+                    product = products[0]
+                    slim = {
+                        "code": product.get("code"),
+                        "product_name": product.get("product_name"),
+                        "brands": product.get("brands"),
+                        "image_front_small_url": product.get("image_front_small_url")
+                        or product.get("image_thumb_url"),
+                    }
+                    yield ndjson_line(
+                        {
+                            "phase": "found",
+                            "query": query,
+                            "kind": kind,
+                            "why": why,
+                            "product": slim,
+                        }
+                    )
+                else:
+                    yield ndjson_line({"phase": "miss", "query": query, "kind": kind})
+            except Exception:
+                yield ndjson_line({"phase": "miss", "query": query, "kind": kind})
+        yield ndjson_line({"phase": "done"})
+
+    return Response(
+        stream_with_context(generate()),
+        mimetype="application/x-ndjson",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @app.route('/api/product-search')

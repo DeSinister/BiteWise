@@ -76,6 +76,19 @@
                 <button type="button" class="nf-linkish" id="clearProductBtn">Clear</button>
             </div>
             <input type="hidden" name="selected_barcode" id="selected_barcode">
+            <input type="hidden" id="product_intent" value="" autocomplete="off">
+
+            <section class="nf-intake" aria-labelledby="nf-intake-heading">
+                <p class="nf-label" id="nf-intake-heading">Tell us about you</p>
+                <p class="nf-hint">Type or dictate once — we&apos;ll fill allergies, diet, and health below. Name a snack or product if you have one in mind.</p>
+                <textarea class="nf-input nf-intake-text" id="profileIntakeText" rows="4" placeholder="I'm vegan, allergic to peanuts, on metformin, moderately active, and I care a lot about eco packaging. Looking for a high-protein oat milk."></textarea>
+                <div class="nf-intake-actions">
+                    <button type="button" class="nf-secondary" id="dictateProfileBtn" hidden>Speak</button>
+                    <button type="button" class="nf-secondary" id="fillProfileBtn">Fill my profile</button>
+                    <button type="button" class="nf-secondary nf-intake-suggest" id="suggestProductsBtn">Suggest products</button>
+                </div>
+                <p class="nf-intake-status" id="profileIntakeStatus" hidden role="status"></p>
+            </section>
 
             <details class="nf-fact" open>
                 <summary class="nf-row nf-row-thick">
@@ -796,6 +809,303 @@
 
     initPillGroup('activity_level_pills', 'activity_level');
     initPillGroup('eco_concern_pills', 'eco_score_concern_level');
+
+    const profileIntakeText = document.getElementById('profileIntakeText');
+    const fillProfileBtn = document.getElementById('fillProfileBtn');
+    const dictateProfileBtn = document.getElementById('dictateProfileBtn');
+    const suggestProductsBtn = document.getElementById('suggestProductsBtn');
+    const profileIntakeStatus = document.getElementById('profileIntakeStatus');
+    const productIntentInput = document.getElementById('product_intent');
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    let dictating = false;
+
+    if (SpeechRecognition && dictateProfileBtn) {
+        dictateProfileBtn.hidden = false;
+        recognition = new SpeechRecognition();
+        recognition.continuous = true;
+        recognition.interimResults = true;
+        recognition.lang = document.documentElement.lang || 'en-US';
+        recognition.onresult = (event) => {
+            let chunk = '';
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+                chunk += event.results[i][0].transcript;
+            }
+            if (profileIntakeText) {
+                profileIntakeText.value = (profileIntakeText.value + ' ' + chunk).trim().replace(/\s+/g, ' ');
+            }
+        };
+        recognition.onerror = () => {
+            dictating = false;
+            if (dictateProfileBtn) dictateProfileBtn.textContent = 'Speak';
+        };
+        recognition.onend = () => {
+            if (dictating) {
+                try { recognition.start(); } catch (e) { dictating = false; }
+            }
+            if (!dictating && dictateProfileBtn) dictateProfileBtn.textContent = 'Speak';
+        };
+        dictateProfileBtn.addEventListener('click', () => {
+            if (!recognition) return;
+            if (dictating) {
+                dictating = false;
+                recognition.stop();
+                dictateProfileBtn.textContent = 'Speak';
+                return;
+            }
+            dictating = true;
+            dictateProfileBtn.textContent = 'Stop';
+            try { recognition.start(); } catch (e) {
+                dictating = false;
+                dictateProfileBtn.textContent = 'Speak';
+            }
+        });
+    }
+
+    function setIntakeStatus(msg, isError) {
+        if (!profileIntakeStatus) return;
+        if (!msg) {
+            profileIntakeStatus.hidden = true;
+            profileIntakeStatus.textContent = '';
+            profileIntakeStatus.classList.remove('is-error');
+            return;
+        }
+        profileIntakeStatus.hidden = false;
+        profileIntakeStatus.textContent = msg;
+        profileIntakeStatus.classList.toggle('is-error', !!isError);
+    }
+
+    function clearChipField(fieldId) {
+        const hidden = document.getElementById(fieldId);
+        if (hidden) {
+            hidden.value = '';
+            syncChipField(fieldId);
+        }
+    }
+
+    function setChipFieldFromCsv(fieldId, csv) {
+        clearChipField(fieldId);
+        parseChipValue(csv || '').forEach(v => addChip(fieldId, v));
+    }
+
+    function setPillValue(containerId, hiddenId, value) {
+        const container = document.getElementById(containerId);
+        const hidden = document.getElementById(hiddenId);
+        if (!container || !hidden) return;
+        const v = (value || '').trim();
+        hidden.value = v;
+        container.querySelectorAll('[data-value]').forEach(pill => {
+            pill.classList.toggle('is-active', v && pill.dataset.value === v);
+        });
+    }
+
+    function openFactForField(fieldId) {
+        const hidden = document.getElementById(fieldId);
+        if (!hidden || !hidden.value.trim()) return;
+        const fact = hidden.closest('.nf-fact');
+        if (fact) fact.open = true;
+    }
+
+    function applyExtractedProfile(profile) {
+        if (!profile) return;
+        chipFields.forEach(clearChipField);
+        setChipFieldFromCsv('allergies', profile.allergies);
+        setChipFieldFromCsv('intolerances', profile.intolerances);
+        setChipFieldFromCsv('dietary_style', profile.dietary_style);
+        setChipFieldFromCsv('dislikes', profile.dislikes);
+        setChipFieldFromCsv('clinical_conditions', profile.clinical_conditions);
+        setChipFieldFromCsv('medications', profile.medications);
+        setChipFieldFromCsv('environmental_pref', profile.environmental_pref);
+        setPillValue('activity_level_pills', 'activity_level', profile.activity_level);
+        setPillValue('eco_concern_pills', 'eco_score_concern_level', profile.eco_score_concern_level);
+        if (productIntentInput) {
+            productIntentInput.value = profile.product_intent || '';
+        }
+        ['allergies', 'dietary_style', 'clinical_conditions', 'environmental_pref'].forEach(openFactForField);
+        if (profile.activity_level) openFactForField('activity_level');
+        if (profile.eco_score_concern_level) openFactForField('eco_score_concern_level');
+    }
+
+    function collectProfilePayload() {
+        const ids = [
+            'activity_level', 'dietary_style', 'clinical_conditions', 'medications',
+            'allergies', 'intolerances', 'dislikes', 'environmental_pref', 'eco_score_concern_level',
+        ];
+        const profile = {};
+        ids.forEach(id => {
+            const el = document.getElementById(id);
+            profile[id] = el ? (el.value || '').trim() : '';
+        });
+        return profile;
+    }
+
+    function kindLabel(kind) {
+        return kind === 'similar' ? 'Similar pick' : 'New fit';
+    }
+
+    function appendProductResultButton(product, kind, why) {
+        const pname = product.product_name || 'Unnamed Product';
+        const barcode = product.code || '';
+        const brand = product.brands || 'Unknown brand';
+        const img = product.image_front_small_url || '';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'nf-result';
+        btn.setAttribute('role', 'option');
+        const whyLine = why ? `<span class="nf-hint">${why}</span>` : '';
+        btn.innerHTML = `${img ? `<img src="${img}" alt="" loading="lazy">` : '<div class="nf-result-ph" aria-hidden="true"></div>'}<div><strong>${pname}</strong><span>${brand} · ${barcode}</span><span class="nf-result-kind">${kindLabel(kind)}</span>${whyLine}<span class="nf-result-src">OFF verified</span></div>`;
+        btn.addEventListener('click', () => {
+            list.querySelectorAll('.nf-result').forEach(c => c.classList.remove('is-selected'));
+            btn.classList.add('is-selected');
+            selectedBarcode.value = barcode;
+            switchMethod('search');
+            if (productName) productName.value = pname;
+            setBanner(pname, brand + (barcode ? ' · ' + barcode : ''), img);
+            if (railEndpoint) railEndpoint.textContent = barcode ? `code ${barcode}` : '';
+            validationMsg.hidden = true;
+        });
+        resultsList.appendChild(btn);
+    }
+
+    if (fillProfileBtn) {
+        fillProfileBtn.addEventListener('click', async () => {
+            const text = (profileIntakeText && profileIntakeText.value || '').trim();
+            if (!text) {
+                setIntakeStatus('Add a short description first.', true);
+                return;
+            }
+            fillProfileBtn.disabled = true;
+            setIntakeStatus('Mapping your words to the form…');
+            try {
+                const response = await fetch('/api/profile-from-text', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text }),
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    const err = data.error || ('HTTP ' + response.status);
+                    if (response.status === 422) {
+                        setIntakeStatus('Could not map much from that text — try naming allergies or diet explicitly.', true);
+                    } else if (response.status === 503) {
+                        setIntakeStatus('AI is not configured on this server.', true);
+                    } else {
+                        setIntakeStatus('Fill failed: ' + err, true);
+                    }
+                    return;
+                }
+                applyExtractedProfile(data.profile);
+                setIntakeStatus('Profile filled — review the sections below, then search or get suggestions.');
+            } catch (e) {
+                setIntakeStatus('Network error while filling profile.', true);
+            } finally {
+                fillProfileBtn.disabled = false;
+            }
+        });
+    }
+
+    if (suggestProductsBtn) {
+        suggestProductsBtn.addEventListener('click', async () => {
+            const profile = collectProfilePayload();
+            const hasProfile = Object.values(profile).some(v => v);
+            if (!hasProfile && !(productIntentInput && productIntentInput.value.trim())) {
+                setIntakeStatus('Fill your profile (or use Fill my profile) before suggesting products.', true);
+                return;
+            }
+            suggestProductsBtn.disabled = true;
+            setIntakeStatus('');
+            list.innerHTML = '';
+            resultsContainer.hidden = false;
+            if (railEmpty) railEmpty.hidden = true;
+            if (railProductCard) railProductCard.hidden = true;
+            if (railTitle) railTitle.textContent = 'Suggestions';
+            setApiState('loading', 'Planning picks…');
+            validationMsg.hidden = true;
+
+            const body = {
+                profile,
+                product_intent: productIntentInput ? productIntentInput.value.trim() : '',
+                recent_search: productName ? productName.value.trim() : '',
+                selected_product_name: bannerLabel && !banner.hidden ? bannerLabel.textContent.trim() : '',
+            };
+
+            try {
+                const response = await fetch('/api/suggest-products', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body),
+                });
+                if (!response.ok) {
+                    setApiState('error', 'Failed');
+                    list.innerHTML = '<div class="nf-result nf-result-status">Suggestions unavailable.</div>';
+                    return;
+                }
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+                let foundCount = 0;
+
+                while (true) {
+                    const { value, done } = await reader.read();
+                    if (done) break;
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split('\n');
+                    buffer = lines.pop() || '';
+                    for (const line of lines) {
+                        if (!line.trim()) continue;
+                        let event;
+                        try { event = JSON.parse(line); } catch (e) { continue; }
+                        const phase = event.phase;
+                        if (phase === 'starting') {
+                            setApiState('loading', 'Planning picks…');
+                        } else if (phase === 'error') {
+                            list.innerHTML += `<div class="nf-result nf-result-status">${event.error || 'Error'}</div>`;
+                            setApiState('error', 'Error');
+                        } else if (phase === 'fetching') {
+                            const q = event.query || '';
+                            setApiState('loading', 'Trying to fetch ' + q + '…');
+                            const row = document.createElement('div');
+                            row.className = 'nf-result-fetch-line';
+                            row.textContent = 'Trying to fetch ' + q + '…';
+                            row.dataset.query = q;
+                            list.appendChild(row);
+                        } else if (phase === 'found') {
+                            const q = event.query || '';
+                            list.querySelectorAll('.nf-result-fetch-line').forEach(el => {
+                                if (el.dataset.query === q) el.remove();
+                            });
+                            appendProductResultButton(event.product, event.kind || 'new_fit', event.why || '');
+                            foundCount += 1;
+                            setApiState('live', foundCount + ' confirmed');
+                        } else if (phase === 'miss') {
+                            const q = event.query || '';
+                            list.querySelectorAll('.nf-result-fetch-line').forEach(el => {
+                                if (el.dataset.query === q) el.remove();
+                            });
+                            const miss = document.createElement('div');
+                            miss.className = 'nf-result-miss';
+                            miss.textContent = "Couldn\u2019t confirm " + q + ' on Open Food Facts';
+                            list.appendChild(miss);
+                        } else if (phase === 'done') {
+                            if (!foundCount) {
+                                setApiState('empty', 'No hits');
+                            } else {
+                                setApiState('live', foundCount + ' confirmed');
+                                validationMsg.hidden = false;
+                                validationMsg.textContent = 'Pick a suggested product before analyzing.';
+                            }
+                        }
+                    }
+                }
+            } catch (e) {
+                setApiState('error', 'Unreachable');
+                list.innerHTML = '<div class="nf-result nf-result-status">Suggestions failed. Try again in a moment.</div>';
+            } finally {
+                suggestProductsBtn.disabled = false;
+            }
+        });
+    }
 
     /* One profile fact open at a time */
     document.querySelectorAll('.nf-fact').forEach(fact => {
