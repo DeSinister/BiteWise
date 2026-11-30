@@ -26,12 +26,12 @@
           </button>
       <!-- Navigation Links -->
       <div class="nav-links" id="nav-menu">
-        <a href="/" class="nav-link {% if request.path == '/' %}active{% endif %}">
+        <a href="{{ url_for('home') }}#how-it-works" class="nav-link {% if request.path == '/' %}active{% endif %}">
           <i class="fas fa-info-circle"></i>
           <span>About</span>
         </a>
-        <a href="/upload#scan-form" class="nav-link {% if request.path == '/upload' %}active{% endif %}">
-          <i class="fas fa-camera"></i>
+        <a href="{{ url_for('upload') }}#scan-form" class="nav-link {% if request.path == '/upload' %}active{% endif %}" title="Find or scan a product, then analyze">
+          <i class="fas fa-barcode"></i>
           <span>Scan</span>
         </a>
       </div>

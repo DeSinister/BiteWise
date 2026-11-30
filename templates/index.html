@@ -9,8 +9,11 @@
         <div class="nf-home-hero-copy">
             <p class="nf-brand nf-home-brand"><span class="nf-brand-bite">Bite</span> <span class="nf-brand-wise">Wise</span></p>
             <h1 class="nf-home-title">Food analysis that fits you</h1>
-            <p class="nf-home-lede">Scan a product. Get nutrition, health, and eco scores shaped by your allergies, diet, and preferences.</p>
-            <a class="nf-cta nf-home-cta" href="{{ url_for('upload') }}#scan-form">Analyze a product</a>
+            <p class="nf-home-lede">Scan or search a package on Open Food Facts. Add your allergies and diet in plain words. Get scores that reflect both.</p>
+            <div class="nf-home-cta-row">
+                <a class="nf-cta nf-home-cta" href="{{ url_for('upload') }}#scan-form">Start scanning</a>
+                <a class="nf-secondary nf-home-cta nf-home-cta-alt" href="#how-it-works">How it works</a>
+            </div>
         </div>
         <div class="nf-home-hero-visual">
             <div class="phone-mockup" aria-hidden="true">
@@ -43,12 +46,72 @@
         </div>
     </section>
 
+    <section class="nf-home-panel" id="how-it-works" aria-labelledby="how-it-works-title">
+        <div class="nf-sheet nf-home-sheet">
+            <p class="nf-label">How it works</p>
+            <h2 class="nf-home-section-title" id="how-it-works-title">Three ways to run an analysis</h2>
+            <p class="nf-home-section-lede">Same Scan page for every path. The main button switches between <strong>Find food products</strong> and <strong>Analyze</strong> depending on what you entered.</p>
+            <div class="nf-path-grid">
+                <article class="nf-path-card">
+                    <p class="nf-path-num">Path 1</p>
+                    <h3 class="nf-path-title">Product only</h3>
+                    <p class="nf-path-lede">You have the package. No personal notes yet.</p>
+                    <ol class="nf-path-steps">
+                        <li>Search by name, enter a barcode, or upload or capture a barcode photo.</li>
+                        <li>Choose a match in the live Open Food Facts rail.</li>
+                        <li>Tap <strong>Analyze</strong> for nutrition, health, and eco scores for that item.</li>
+                    </ol>
+                    <p class="nf-path-outcome">After the report: similar products from Open Food Facts you can analyze in one tap.</p>
+                </article>
+                <article class="nf-path-card">
+                    <p class="nf-path-num">Path 2</p>
+                    <h3 class="nf-path-title">Your description only</h3>
+                    <p class="nf-path-lede">You know what you need. You do not have a product yet.</p>
+                    <ol class="nf-path-steps">
+                        <li>Describe allergies, diet, meds, goals (type or use the mic).</li>
+                        <li>Tap <strong>Find food products</strong>. We verify picks on Open Food Facts.</li>
+                        <li>Select one in the rail. The button becomes <strong>Analyze</strong>.</li>
+                        <li>Tap <strong>Analyze</strong> for a personalized report.</li>
+                    </ol>
+                    <p class="nf-path-outcome">Built for shopping lists: describe once, compare real barcoded foods.</p>
+                </article>
+                <article class="nf-path-card">
+                    <p class="nf-path-num">Path 3</p>
+                    <h3 class="nf-path-title">Product and your description</h3>
+                    <p class="nf-path-lede">The full BiteWise flow.</p>
+                    <ol class="nf-path-steps">
+                        <li>Identify the product (any method above).</li>
+                        <li>Add your needs in the text box.</li>
+                        <li>Tap <strong>Analyze</strong> once.</li>
+                    </ol>
+                    <p class="nf-path-outcome">Scores and alerts tuned to you, plus similar items and better goal matches at the end of the report.</p>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <section class="nf-home-panel" aria-labelledby="why-bewise">
+        <div class="nf-sheet nf-home-sheet">
+            <p class="nf-label">Why BiteWise</p>
+            <h2 class="nf-home-section-title" id="why-bewise">What you get</h2>
+            <ul class="nf-value-list">
+                <li><strong>Restrictions that stick.</strong> Allergens, traces, and diet rules checked against what you actually said.</li>
+                <li><strong>Health context.</strong> Sugar, sodium, gluten, and common medication notes when your description mentions them.</li>
+                <li><strong>Open Food Facts, live.</strong> Millions of barcoded foods; search rewrites when a name returns zero hits.</li>
+                <li><strong>Voice-friendly needs box.</strong> One paragraph instead of a long form. Dictate if you prefer.</li>
+                <li><strong>Follow-up products.</strong> After each report, tap verified items for another analysis with your text saved.</li>
+                <li><strong>Eco when data exists.</strong> Packaging and environmental fields from Open Food Facts, weighted by your prefs.</li>
+            </ul>
+            <p class="nf-hint nf-about-disclaimer">Informational only. Not medical advice. Confirm allergies and prescriptions with a professional.</p>
+        </div>
+    </section>
+
     <section class="nf-home-panel" aria-label="AI insights">
         <div class="nf-sheet nf-home-sheet">
             <div class="nf-home-ai">
                 <div class="nf-home-ai-copy">
                     <h2 class="nf-home-section-title">Personalized by AI</h2>
-                    <p class="nf-home-section-lede">Claude reads the product against your profile — allergies, medications, diet style, and how much eco impact matters to you.</p>
+                    <p class="nf-home-section-lede">Claude compares Open Food Facts data to your description: allergies, medications, diet, and how much environmental impact should matter.</p>
                     <div class="nf-fact-table nf-home-facts">
                         <div class="nf-fact-line"><span>Nutrition</span><span>Macros that matter</span></div>
                         <div class="nf-fact-line"><span>Health</span><span>Profile-aware risks</span></div>
@@ -117,7 +180,7 @@
             <p class="nf-home-section-lede">Applied ML engineer in Toronto. Bite Wise is a full-stack demo: barcode vision, Open Food Facts, and Claude scoring in one app.</p>
             <div class="nf-fact-table nf-home-facts">
                 <div class="nf-fact-line"><span>Research</span><span>WACV · ICPR · 100+ citations</span></div>
-                <div class="nf-fact-line"><span>Stack</span><span>Flask · OFF · Claude · Render</span></div>
+                <div class="nf-fact-line"><span>Stack</span><span>Flask · Open Food Facts · Claude · Render</span></div>
                 <div class="nf-fact-line"><span>Status</span><span>Open to ML / AI roles</span></div>
             </div>
             <div class="nf-home-contact-block">
@@ -139,8 +202,8 @@
     <section class="nf-home-panel nf-home-end" aria-label="Start">
         <div class="nf-sheet nf-home-sheet nf-home-cta-sheet">
             <h2 class="nf-home-section-title">Grab something from your pantry</h2>
-            <p class="nf-home-section-lede">Scan a barcode or search by name. About thirty seconds to a personalized report.</p>
-            <a class="nf-cta nf-home-cta" href="{{ url_for('upload') }}#scan-form">Scan your first item</a>
+            <p class="nf-home-section-lede">Open Food Facts search or barcode. About thirty seconds to a report.</p>
+            <a class="nf-cta nf-home-cta" href="{{ url_for('upload') }}#scan-form">Start scanning</a>
         </div>
     </section>
 

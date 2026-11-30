@@ -14,6 +14,26 @@
             <p class="nf-brand"><span class="nf-brand-bite">Bite</span> <span class="nf-brand-wise">Wise</span></p>
             <h1 class="nf-title">Analyze product</h1>
             <p class="nf-serving">Identify 1 product · then personalize in depth</p>
+            <p class="nf-hint nf-scan-intro"><a class="nf-linkish" href="{{ url_for('home') }}#how-it-works">New here?</a> Pick how you identify the package (below), optionally describe your needs, then use the big button at the bottom.</p>
+
+            <details class="nf-howto-scan" open>
+                <summary class="nf-row nf-row-thick"><span>Three paths</span><span>pick yours</span></summary>
+                <div class="nf-path-grid nf-path-grid-compact">
+                    <div class="nf-path-card nf-path-card-compact">
+                        <p class="nf-path-title">1 · Product only</p>
+                        <p class="nf-path-lede">Search, barcode, upload, or camera. Leave needs blank. <strong>Analyze</strong>.</p>
+                    </div>
+                    <div class="nf-path-card nf-path-card-compact">
+                        <p class="nf-path-title">2 · Needs only</p>
+                        <p class="nf-path-lede">Describe yourself. <strong>Find food products</strong>. Pick from Open Food Facts rail. <strong>Analyze</strong>.</p>
+                    </div>
+                    <div class="nf-path-card nf-path-card-compact">
+                        <p class="nf-path-title">3 · Both</p>
+                        <p class="nf-path-lede">Product + needs text. One <strong>Analyze</strong> for full personalization and follow-up picks.</p>
+                    </div>
+                </div>
+                <p class="nf-hint nf-scan-path-more"><a class="nf-linkish" href="{{ url_for('home') }}#how-it-works">Full guide on About</a></p>
+            </details>
 
             <div class="nf-methods" role="tablist" aria-label="Product identification method">
                 <button type="button" class="nf-method is-active" role="tab" aria-selected="true" data-method="upload" id="tab-upload">Upload</button>
@@ -26,7 +46,7 @@
                 <div class="nf-panel is-active" data-panel="upload" role="tabpanel" aria-labelledby="tab-upload">
                     <div class="nf-drop" id="uploadZone">
                         <strong>Drop barcode photo</strong>
-                        <span>JPG, PNG, or WEBP — or click to choose</span>
+                        <span>JPG, PNG, or WEBP, or click to choose</span>
                         <input type="file" name="photo" id="photoInput" accept="image/*" hidden>
                     </div>
                     <div class="nf-preview" id="imagePreview" hidden>
@@ -76,135 +96,31 @@
                 <button type="button" class="nf-linkish" id="clearProductBtn">Clear</button>
             </div>
             <input type="hidden" name="selected_barcode" id="selected_barcode">
+            <input type="hidden" name="product_intent" id="product_intent" value="" autocomplete="off">
+            <input type="hidden" name="recent_search" id="recent_search" value="" autocomplete="off">
 
-            <details class="nf-fact" open>
-                <summary class="nf-row nf-row-thick">
-                    <span>Allergies</span>
-                    <span class="nf-attn">Most important</span>
-                </summary>
-                <div class="nf-fact-body">
-                    <div class="nf-chips" data-for="allergies">
-                        <button type="button" class="nf-chip nf-chip-warn" data-value="Peanuts">Peanuts</button>
-                        <button type="button" class="nf-chip nf-chip-warn" data-value="Tree nuts">Tree nuts</button>
-                        <button type="button" class="nf-chip nf-chip-warn" data-value="Shellfish">Shellfish</button>
-                        <button type="button" class="nf-chip nf-chip-warn" data-value="Milk">Milk</button>
-                        <button type="button" class="nf-chip nf-chip-warn" data-value="Eggs">Eggs</button>
-                        <button type="button" class="nf-chip nf-chip-warn" data-value="Soy">Soy</button>
-                    </div>
-                    <div class="nf-cloud" id="allergies_cloud"></div>
-                    <input type="text" class="nf-input nf-add" data-target="allergies" placeholder="+ add allergen" autocomplete="off" />
-                    <textarea name="allergies" id="allergies" hidden>{{ allergies or '' }}</textarea>
+            <section class="nf-intake" aria-labelledby="nf-intake-heading">
+                <p class="nf-label" id="nf-intake-heading">Your needs <span class="nf-hint nf-intake-optional">optional</span></p>
+                <p class="nf-hint nf-routes-hint">Optional. Type or dictate diet, allergies, meds, activity, eco prefs, and what you want to buy. With only this filled in, the main button reads <strong>Find food products</strong>. After you pick from the Open Food Facts rail it becomes <strong>Analyze</strong>.</p>
+                <div class="nf-intake-compose" id="profileIntakeCompose">
+                    <textarea class="nf-input nf-intake-text" id="profileIntakeText" name="profile_narrative" rows="4" placeholder="Allergies: peanuts and tree nuts · Vegan · Moderately active · Care about low packaging…" aria-describedby="profileIntakeLive" data-placeholder-rotate>{{ profile_narrative or '' }}</textarea>
+                    <button type="button" class="nf-intake-mic" id="dictateProfileBtn" hidden aria-label="Start voice input" title="Dictate">
+                        <i class="fas fa-microphone" aria-hidden="true"></i>
+                    </button>
                 </div>
-            </details>
-
-            <details class="nf-fact">
-                <summary class="nf-row">
-                    <span>Diet &amp; lifestyle</span>
-                    <span>Optional</span>
-                </summary>
-                <div class="nf-fact-body">
-                    <p class="nf-label">Dietary style</p>
-                    <div class="nf-chips" data-for="dietary_style">
-                        <button type="button" class="nf-chip" data-value="Vegan">Vegan</button>
-                        <button type="button" class="nf-chip" data-value="Vegetarian">Vegetarian</button>
-                        <button type="button" class="nf-chip" data-value="Keto">Keto</button>
-                        <button type="button" class="nf-chip" data-value="Paleo">Paleo</button>
-                        <button type="button" class="nf-chip" data-value="Halal">Halal</button>
-                        <button type="button" class="nf-chip" data-value="Gluten-free">Gluten-free</button>
-                    </div>
-                    <div class="nf-cloud" id="dietary_style_cloud"></div>
-                    <input type="text" class="nf-input nf-add" data-target="dietary_style" placeholder="+ add custom" autocomplete="off" />
-                    <textarea name="dietary_style" id="dietary_style" hidden>{{ dietary_style or '' }}</textarea>
-
-                    <p class="nf-label">Activity level</p>
-                    <input type="hidden" name="activity_level" id="activity_level" value="{{ activity_level or '' }}" />
-                    <div class="nf-chips" id="activity_level_pills">
-                        <button type="button" class="nf-chip" data-value="sedentary">Sedentary</button>
-                        <button type="button" class="nf-chip" data-value="light">Light</button>
-                        <button type="button" class="nf-chip" data-value="moderate">Moderate</button>
-                        <button type="button" class="nf-chip" data-value="active">Active</button>
-                        <button type="button" class="nf-chip" data-value="very_active">Very active</button>
-                    </div>
-
-                    <p class="nf-label">Food dislikes</p>
-                    <div class="nf-chips" data-for="dislikes">
-                        <button type="button" class="nf-chip" data-value="Mushrooms">Mushrooms</button>
-                        <button type="button" class="nf-chip" data-value="Cilantro">Cilantro</button>
-                        <button type="button" class="nf-chip" data-value="Olives">Olives</button>
-                        <button type="button" class="nf-chip" data-value="Anchovies">Anchovies</button>
-                    </div>
-                    <div class="nf-cloud" id="dislikes_cloud"></div>
-                    <input type="text" class="nf-input nf-add" data-target="dislikes" placeholder="+ add dislike" autocomplete="off" />
-                    <textarea name="dislikes" id="dislikes" hidden>{{ dislikes or '' }}</textarea>
-                </div>
-            </details>
-
-            <details class="nf-fact">
-                <summary class="nf-row">
-                    <span>Health</span>
-                    <span>Optional</span>
-                </summary>
-                <div class="nf-fact-body">
-                    <p class="nf-label">Clinical conditions</p>
-                    <div class="nf-chips" data-for="clinical_conditions">
-                        <button type="button" class="nf-chip" data-value="Diabetes">Diabetes</button>
-                        <button type="button" class="nf-chip" data-value="Hypertension">Hypertension</button>
-                        <button type="button" class="nf-chip" data-value="Heart disease">Heart disease</button>
-                        <button type="button" class="nf-chip" data-value="Celiac">Celiac</button>
-                    </div>
-                    <div class="nf-cloud" id="clinical_conditions_cloud"></div>
-                    <input type="text" class="nf-input nf-add" data-target="clinical_conditions" placeholder="+ add condition" autocomplete="off" />
-                    <textarea name="clinical_conditions" id="clinical_conditions" hidden>{{ clinical_conditions or '' }}</textarea>
-
-                    <p class="nf-label">Intolerances</p>
-                    <div class="nf-chips" data-for="intolerances">
-                        <button type="button" class="nf-chip" data-value="Lactose">Lactose</button>
-                        <button type="button" class="nf-chip" data-value="Gluten">Gluten</button>
-                        <button type="button" class="nf-chip" data-value="Fructose">Fructose</button>
-                    </div>
-                    <div class="nf-cloud" id="intolerances_cloud"></div>
-                    <input type="text" class="nf-input nf-add" data-target="intolerances" placeholder="+ add intolerance" autocomplete="off" />
-                    <textarea name="intolerances" id="intolerances" hidden>{{ intolerances or '' }}</textarea>
-
-                    <p class="nf-label">Medications</p>
-                    <div class="nf-cloud" id="medications_cloud"></div>
-                    <input type="text" class="nf-input nf-add" data-target="medications" placeholder="+ add medication" autocomplete="off" />
-                    <textarea name="medications" id="medications" hidden>{{ medications or '' }}</textarea>
-                </div>
-            </details>
-
-            <details class="nf-fact">
-                <summary class="nf-row nf-row-thick">
-                    <span>Eco</span>
-                    <span>Optional</span>
-                </summary>
-                <div class="nf-fact-body">
-                    <p class="nf-label">Preferences</p>
-                    <div class="nf-chips" data-for="environmental_pref">
-                        <button type="button" class="nf-chip" data-value="Low carbon">Low carbon</button>
-                        <button type="button" class="nf-chip" data-value="Local produce">Local</button>
-                        <button type="button" class="nf-chip" data-value="Organic">Organic</button>
-                        <button type="button" class="nf-chip" data-value="Palm-oil free">Palm-oil free</button>
-                        <button type="button" class="nf-chip" data-value="Minimal packaging">Minimal packaging</button>
-                    </div>
-                    <div class="nf-cloud" id="environmental_pref_cloud"></div>
-                    <input type="text" class="nf-input nf-add" data-target="environmental_pref" placeholder="+ add preference" autocomplete="off" />
-                    <textarea name="environmental_pref" id="environmental_pref" hidden>{{ environmental_pref or '' }}</textarea>
-
-                    <p class="nf-label">How much should eco scores matter?</p>
-                    <input type="hidden" name="eco_score_concern_level" id="eco_score_concern_level" value="{{ eco_score_concern_level or '' }}" />
-                    <div class="nf-chips" id="eco_concern_pills">
-                        <button type="button" class="nf-chip" data-value="low">Low</button>
-                        <button type="button" class="nf-chip" data-value="moderate">Moderate</button>
-                        <button type="button" class="nf-chip" data-value="high">High</button>
-                    </div>
-                </div>
-            </details>
+                <p class="nf-intake-live" id="profileIntakeLive" hidden role="status" aria-live="polite"></p>
+                <p class="nf-intake-status" id="profileIntakeStatus" hidden role="status"></p>
+            </section>
         </div>
 
         <p class="nf-validation" id="formValidationMsg" hidden role="alert"></p>
-
-        <button type="submit" class="nf-cta" id="analyzeBtn">Analyze</button>
+        <div class="nf-cta-block">
+            <p class="nf-action-status nf-analyze-progress" id="analyzeProgress" hidden role="status" aria-live="polite">
+                <span class="nf-inline-spin" aria-hidden="true"></span>
+                <span id="analyzeProgressText"></span>
+            </p>
+            <button type="submit" class="nf-cta" id="analyzeBtn">Analyze</button>
+        </div>
     </form>
 
     <aside class="nf-rail" aria-label="Live product lookup">
@@ -215,6 +131,7 @@
             </div>
             <p class="nf-api-status" id="apiStatus" data-state="idle">
                 <span class="nf-api-dot" aria-hidden="true"></span>
+                <span class="nf-api-spin" id="apiStatusSpin" hidden aria-hidden="true"><i class="fas fa-spinner fa-spin"></i></span>
                 <span id="apiStatusText">Idle</span>
             </p>
         </header>
@@ -406,17 +323,34 @@
     const resultsContainer = document.getElementById('productResultsContainer');
     const resultsList = document.getElementById('productResultsList');
     const rail = document.querySelector('.nf-rail');
+    const apiStatusSpin = document.getElementById('apiStatusSpin');
     let stream;
     let activeMethod = 'upload';
     let lastProductImage = '';
-
     function setApiState(state, text) {
         if (!apiStatus || !apiStatusText) return;
         apiStatus.dataset.state = state;
         apiStatusText.textContent = text;
+        if (apiStatusSpin) apiStatusSpin.hidden = state !== 'loading';
         if (searchApiPill) searchApiPill.dataset.state = state;
         if (uploadForm) uploadForm.classList.toggle('is-searching', state === 'loading');
         if (rail) rail.classList.toggle('is-live', state === 'loading' || state === 'live' || state === 'ready');
+    }
+
+    function appendRailSpinnerLine(text, key) {
+        if (!resultsList) return null;
+        const row = document.createElement('div');
+        row.className = 'nf-result-fetch-line nf-spinner-line';
+        if (key) row.dataset.spinnerKey = key;
+        row.innerHTML = '<span class="nf-inline-spin" aria-hidden="true"></span><span class="nf-spinner-text"></span>';
+        row.querySelector('.nf-spinner-text').textContent = text;
+        resultsList.appendChild(row);
+        return row;
+    }
+
+    function removeRailSpinnerLine(key) {
+        if (!resultsList || !key) return;
+        resultsList.querySelectorAll('[data-spinner-key="' + key + '"]').forEach(el => el.remove());
     }
 
     function showRailEmpty(title, copy) {
@@ -451,10 +385,11 @@
                 railProductImg.hidden = true;
             }
             railEndpoint.textContent = selectedBarcode.value
-                ? `OFF code · ${selectedBarcode.value}`
+                ? `Open Food Facts · ${selectedBarcode.value}`
                 : 'Ready for analysis';
         }
         setApiState('ready', 'Ready');
+        updatePrimaryCtaLabel();
     }
 
     function hideBanner() {
@@ -464,6 +399,7 @@
         lastProductImage = '';
         showRailEmpty('No product yet', 'Matches and pack shots show up here.');
         setApiState('idle', 'Idle');
+        updatePrimaryCtaLabel();
     }
 
     function stopCamera() {
@@ -597,6 +533,48 @@
         else hideBanner();
     });
 
+    function appendNameSearchProduct(product, extraMeta) {
+        const pname = product.product_name || 'Unnamed Product';
+        const barcode = product.code || '';
+        const brand = product.brands || 'Unknown brand';
+        const img = product.image_front_small_url || product.image_thumb_url || '';
+        const meta = extraMeta
+            ? `<span class="nf-result-kind">${extraMeta}</span>`
+            : '';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'nf-result';
+        btn.setAttribute('role', 'option');
+        btn.innerHTML = `${img ? `<img src="${img}" alt="" loading="lazy">` : '<div class="nf-result-ph" aria-hidden="true"></div>'}<div><strong>${pname}</strong><span>${brand} · ${barcode}</span>${meta}<span class="nf-result-src">Open Food Facts</span></div>`;
+        btn.addEventListener('click', () => {
+            resultsList.querySelectorAll('.nf-result').forEach(c => c.classList.remove('is-selected'));
+            btn.classList.add('is-selected');
+            selectedBarcode.value = barcode;
+            setBanner(pname, brand + (barcode ? ' · ' + barcode : ''), img);
+            if (railEndpoint) railEndpoint.textContent = barcode ? `code ${barcode}` : '';
+            validationMsg.hidden = true;
+        });
+        resultsList.appendChild(btn);
+    }
+
+    function renderNameSearchProducts(products, rewritten, usedQuery, originalQuery) {
+        products.forEach((product) => {
+            let label = '';
+            if (rewritten) {
+                label = 'Rewritten search';
+            }
+            appendNameSearchProduct(product, label);
+        });
+        if (rewritten && usedQuery && productName) {
+            productName.value = usedQuery;
+        }
+        selectedBarcode.value = '';
+        validationMsg.hidden = false;
+        validationMsg.textContent = rewritten
+            ? `Showing Open Food Facts matches for “${usedQuery}” (your search “${originalQuery}” had no hits). Pick one before analyzing.`
+            : 'Pick a match before analyzing.';
+    }
+
     document.getElementById('searchProductBtn').addEventListener('click', async () => {
         const name = productName.value;
         if (!name.trim()) {
@@ -605,61 +583,129 @@
             return;
         }
         const list = resultsList;
-        const query = encodeURIComponent(name.trim());
-        const endpoint = `/api/product-search?q=${query}&page_size=5`;
-        list.innerHTML = '<div class="nf-result nf-result-status">Searching…</div>';
+        const trimmed = name.trim();
+        list.innerHTML = '';
+        appendRailSpinnerLine('Searching Open Food Facts for “' + trimmed + '”…', 'search-main');
         resultsContainer.hidden = false;
         if (railEmpty) railEmpty.hidden = true;
         if (railProductCard) railProductCard.hidden = true;
-        if (railTitle) railTitle.textContent = name.trim();
+        if (railTitle) railTitle.textContent = trimmed;
         setApiState('loading', 'Querying…');
         if (searchApiPill) {
             const codeEl = searchApiPill.querySelector('code');
-            if (codeEl) codeEl.textContent = name.trim();
+            if (codeEl) codeEl.textContent = trimmed;
         }
         validationMsg.hidden = true;
         try {
-            const response = await fetch(endpoint);
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok) throw new Error(data.error || ('HTTP ' + response.status));
-            list.innerHTML = '';
-            const count = (data.products && data.products.length) || 0;
-            if (!count) {
-                list.innerHTML = '<div class="nf-result nf-result-status">API returned 0 matches. Try another name or Barcode.</div>';
-                selectedBarcode.value = '';
-                setApiState('empty', '0 hits');
-                return;
-            }
-            setApiState('live', `${count} hits`);
-            if (searchApiPill) {
-                const codeEl = searchApiPill.querySelector('code');
-                if (codeEl) codeEl.textContent = `${count} hits`;
-            }
-            data.products.forEach((product) => {
-                const pname = product.product_name || 'Unnamed Product';
-                const barcode = product.code || '';
-                const brand = product.brands || 'Unknown brand';
-                const img = product.image_front_small_url || product.image_thumb_url || '';
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'nf-result';
-                btn.setAttribute('role', 'option');
-                btn.innerHTML = `${img ? `<img src="${img}" alt="" loading="lazy">` : '<div class="nf-result-ph" aria-hidden="true"></div>'}<div><strong>${pname}</strong><span>${brand} · ${barcode}</span><span class="nf-result-src">OFF API</span></div>`;
-                btn.addEventListener('click', () => {
-                    list.querySelectorAll('.nf-result').forEach(c => c.classList.remove('is-selected'));
-                    btn.classList.add('is-selected');
-                    selectedBarcode.value = barcode;
-                    setBanner(pname, brand + (barcode ? ' · ' + barcode : ''), img);
-                    if (railEndpoint) railEndpoint.textContent = barcode ? `code ${barcode}` : '';
-                    validationMsg.hidden = true;
-                });
-                list.appendChild(btn);
+            const response = await fetch('/api/product-search-smart', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ q: trimmed, page_size: 5 }),
             });
-            selectedBarcode.value = '';
-            validationMsg.hidden = false;
-            validationMsg.textContent = 'Pick a match before analyzing.';
+            if (!response.ok) {
+                const data = await response.json().catch(() => ({}));
+                throw new Error(data.error || ('HTTP ' + response.status));
+            }
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = '';
+            let rendered = false;
+
+            while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                buffer += decoder.decode(value, { stream: true });
+                const lines = buffer.split('\n');
+                buffer = lines.pop() || '';
+                for (const line of lines) {
+                    if (!line.trim()) continue;
+                    let event;
+                    try { event = JSON.parse(line); } catch (e) { continue; }
+                    const phase = event.phase;
+                    if (phase === 'searching') {
+                        setApiState('loading', 'Querying Open Food Facts…');
+                        removeRailSpinnerLine('search-main');
+                        appendRailSpinnerLine('Querying Open Food Facts…', 'search-main');
+                    } else if (phase === 'found') {
+                        removeRailSpinnerLine('search-main');
+                        if (!rendered) {
+                            list.innerHTML = '';
+                            rendered = true;
+                        }
+                        const count = (event.products && event.products.length) || 0;
+                        if (event.rewritten) {
+                            const note = document.createElement('div');
+                            note.className = 'nf-result-miss';
+                            note.textContent = `Not found on Open Food Facts for “${event.original_query || trimmed}”.`;
+                            list.appendChild(note);
+                            if (event.reason) {
+                                appendRailSpinnerLine(event.reason + '. Trying “' + event.query + '”.', 'search-rewrite-note');
+                            }
+                        }
+                        if (!list.querySelector('.nf-search-match-label')) {
+                            const matchHead = document.createElement('p');
+                            matchHead.className = 'nf-label nf-search-match-label';
+                            matchHead.textContent = 'Search matches';
+                            list.appendChild(matchHead);
+                        }
+                        removeRailSpinnerLine('rewrite-fetch-' + event.query);
+                        renderNameSearchProducts(
+                            event.products || [],
+                            !!event.rewritten,
+                            event.query,
+                            event.original_query || trimmed
+                        );
+                        setApiState('live', count + ' hits');
+                        if (searchApiPill) {
+                            const codeEl = searchApiPill.querySelector('code');
+                            if (codeEl) codeEl.textContent = event.rewritten ? 'rewritten · ' + count + ' hits' : count + ' hits';
+                        }
+                    } else if (phase === 'original_miss') {
+                        list.innerHTML = '';
+                        rendered = true;
+                        const note = document.createElement('div');
+                        note.className = 'nf-result-miss';
+                        note.textContent = event.message || ('Not found on Open Food Facts for “' + trimmed + '”.');
+                        list.appendChild(note);
+                        setApiState('empty', '0 hits');
+                    } else if (phase === 'rewriting') {
+                        setApiState('loading', 'Rewriting search…');
+                        removeRailSpinnerLine('search-main');
+                        appendRailSpinnerLine('Rewriting your search for Open Food Facts…', 'search-rewrite');
+                    } else if (phase === 'fetching') {
+                        const q = event.query || '';
+                        setApiState('loading', 'Trying to fetch ' + q + '…');
+                        removeRailSpinnerLine('search-rewrite');
+                        const reason = event.reason ? event.reason + '. ' : '';
+                        appendRailSpinnerLine(reason + 'Trying to fetch ' + q + ' on Open Food Facts…', 'rewrite-fetch-' + q);
+                    } else if (phase === 'rewrite_miss') {
+                        removeRailSpinnerLine('rewrite-fetch-' + event.query);
+                        const miss = document.createElement('div');
+                        miss.className = 'nf-result-miss';
+                        miss.textContent = 'Still not found for “' + event.query + '” on Open Food Facts';
+                        list.appendChild(miss);
+                    } else if (phase === 'exhausted') {
+                        const msg = document.createElement('div');
+                        msg.className = 'nf-result nf-result-status';
+                        msg.textContent = event.message || 'Try another name or use Barcode.';
+                        list.appendChild(msg);
+                        setApiState('empty', '0 hits');
+                    } else if (phase === 'error') {
+                        list.innerHTML = '<div class="nf-result nf-result-status">Search failed. Open Food Facts is busy. Try again in a moment.</div>';
+                        setApiState('error', 'Unreachable');
+                    } else if (phase === 'done') {
+                        if (!rendered) {
+                            list.innerHTML = '<div class="nf-result nf-result-status">No matches. Try another name or Barcode.</div>';
+                            setApiState('empty', '0 hits');
+                        }
+                        if (event.original_not_found && !event.rewritten) {
+                            selectedBarcode.value = '';
+                        }
+                    }
+                }
+            }
         } catch (err) {
-            list.innerHTML = `<div class="nf-result nf-result-status">Search failed. Open Food Facts is busy — try again in a moment.</div>`;
+            list.innerHTML = `<div class="nf-result nf-result-status">Search failed. Open Food Facts is busy. Try again in a moment.</div>`;
             setApiState('error', 'Unreachable');
         }
     });
@@ -683,128 +729,313 @@
         return false;
     }
 
+    function showActionProgress(text) {
+        const ap = document.getElementById('analyzeProgress');
+        const apt = document.getElementById('analyzeProgressText');
+        if (ap) {
+            ap.hidden = false;
+            ap.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+        if (apt) apt.textContent = text;
+        if (apiStatusText) apiStatusText.textContent = text.length > 42 ? text.slice(0, 42) + '…' : text;
+        if (apiStatusSpin) apiStatusSpin.hidden = false;
+        setApiState('loading', 'Working…');
+    }
+
+    function hideActionProgress() {
+        const ap = document.getElementById('analyzeProgress');
+        if (ap) ap.hidden = true;
+    }
+
+    function updatePrimaryCtaLabel() {
+        const btn = document.getElementById('analyzeBtn');
+        if (!btn || btn.dataset.busy === '1') return;
+        btn.disabled = false;
+        if (!hasProduct() && userHasDescribedNeeds()) {
+            btn.textContent = 'Find food products';
+        } else {
+            btn.textContent = 'Analyze';
+        }
+    }
+
+    function setPrimaryCtaBusy(label) {
+        const btn = document.getElementById('analyzeBtn');
+        if (!btn) return;
+        btn.dataset.busy = '1';
+        btn.disabled = true;
+        btn.textContent = label;
+    }
+
+    function clearPrimaryCtaBusy() {
+        const btn = document.getElementById('analyzeBtn');
+        if (!btn) return;
+        delete btn.dataset.busy;
+        updatePrimaryCtaLabel();
+    }
+
+    function profileNarrativeText() {
+        const intake = document.getElementById('profileIntakeText');
+        return intake ? intake.value.trim() : '';
+    }
+
+    function userHasDescribedNeeds() {
+        const intentEl = document.getElementById('product_intent');
+        return !!profileNarrativeText() || !!(intentEl && intentEl.value.trim());
+    }
+
+    function needsMessageForMissingProduct() {
+        if (userHasDescribedNeeds()) {
+            return 'We will load matching products in the rail. Pick one, then press Analyze again.';
+        }
+        if (activeMethod === 'search') return 'Search Open Food Facts and select a product, then Analyze.';
+        if (activeMethod === 'barcode') return 'Enter a barcode, then Analyze.';
+        if (activeMethod === 'camera') return 'Capture a barcode photo, then Analyze.';
+        return 'Identify a product (Search or describe your needs), then Analyze.';
+    }
+
+    async function runSuggestFromNarrative() {
+        const narrative = profileNarrativeText();
+        if (!narrative) {
+            setIntakeStatus('Describe your needs in the box first.', true);
+            return;
+        }
+        resultsList.innerHTML = '';
+        resultsContainer.hidden = false;
+        if (railEmpty) railEmpty.hidden = true;
+        if (railTitle) railTitle.textContent = 'Products for you';
+        appendRailSpinnerLine('Finding products that match your description…', 'find-plan');
+        showActionProgress('Matching your description to Open Food Facts…');
+        setIntakeStatus('');
+        try {
+            const response = await fetch('/api/suggest-products', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    mode: 'profile_only',
+                    profile_narrative: narrative,
+                    product_intent: productIntentInput ? productIntentInput.value.trim() : '',
+                }),
+            });
+            if (!response.ok) throw new Error('fail');
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = '';
+            while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                buffer += decoder.decode(value, { stream: true });
+                const lines = buffer.split('\n');
+                buffer = lines.pop() || '';
+                for (const line of lines) {
+                    if (!line.trim()) continue;
+                    let event;
+                    try { event = JSON.parse(line); } catch (err) { continue; }
+                    if (event.phase === 'fetching') {
+                        removeRailSpinnerLine('find-plan');
+                        showActionProgress('Trying to fetch “' + event.query + '” on Open Food Facts…');
+                        appendRailSpinnerLine('Trying to fetch ' + event.query + ' on Open Food Facts…', 'fetch-' + event.query);
+                    } else if (event.phase === 'found' && event.product) {
+                        removeRailSpinnerLine('fetch-' + event.query);
+                        const p = event.product;
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = 'nf-result';
+                        const pname = p.product_name || 'Product';
+                        const img = p.image_front_small_url || '';
+                        btn.innerHTML = (img ? `<img src="${img}" alt="">` : '<div class="nf-result-ph"></div>') +
+                            `<div><strong>${pname}</strong><span>${p.brands || ''}</span><span class="nf-hint">${event.why || ''}</span></div>`;
+                        btn.addEventListener('click', () => {
+                            selectedBarcode.value = p.code || '';
+                            switchMethod('search');
+                            setBanner(pname, p.brands || '', img);
+                            if (productName) productName.value = pname;
+                            validationMsg.hidden = false;
+                            validationMsg.textContent = 'Product selected. Press Analyze for your personalized report.';
+                            updatePrimaryCtaLabel();
+                        });
+                        resultsList.appendChild(btn);
+                        setApiState('live', 'Picks ready');
+                    } else if (event.phase === 'error') {
+                        setIntakeStatus(event.error || 'Could not suggest products.', true);
+                    }
+                }
+            }
+        } catch (err) {
+            setApiState('error', 'Failed');
+            setIntakeStatus('Could not load product ideas.', true);
+        } finally {
+            removeRailSpinnerLine('find-plan');
+            hideActionProgress();
+            clearPrimaryCtaBusy();
+        }
+    }
+
     uploadForm.addEventListener('submit', (e) => {
+        hideActionProgress();
+
         if (!hasProduct()) {
             e.preventDefault();
             validationMsg.hidden = false;
-            if (activeMethod === 'search') validationMsg.textContent = 'Search and select a product match first.';
-            else if (activeMethod === 'barcode') validationMsg.textContent = 'Enter a barcode number first.';
-            else if (activeMethod === 'camera') validationMsg.textContent = 'Capture a barcode photo first.';
-            else validationMsg.textContent = 'Upload a barcode photo first.';
+            if (userHasDescribedNeeds()) {
+                validationMsg.textContent = 'Pick a product in the rail on the right, then press Analyze again.';
+                setPrimaryCtaBusy('Finding…');
+                runSuggestFromNarrative();
+                return;
+            }
+            validationMsg.textContent = needsMessageForMissingProduct();
+            clearPrimaryCtaBusy();
             return;
         }
         validationMsg.hidden = true;
-        const analyzeBtn = document.getElementById('analyzeBtn');
-        if (analyzeBtn) {
-            analyzeBtn.disabled = true;
-            analyzeBtn.textContent = 'Analyzing…';
+        const recentSearch = document.getElementById('recent_search');
+        if (recentSearch) {
+            const fromSearch = productName ? productName.value.trim() : '';
+            const fromBanner = !banner.hidden && bannerLabel ? bannerLabel.textContent.trim() : '';
+            recentSearch.value = fromSearch || fromBanner;
         }
+        showActionProgress(
+            userHasDescribedNeeds()
+                ? 'Fetching from Open Food Facts and building your personalized scores…'
+                : 'Fetching product from Open Food Facts and analyzing…'
+        );
+        setPrimaryCtaBusy('Analyzing…');
     });
 
-    const chipFields = ['dietary_style', 'dislikes', 'clinical_conditions', 'allergies', 'intolerances', 'medications', 'environmental_pref'];
+    const profileIntakeText = document.getElementById('profileIntakeText');
+    const profileIntakeCompose = document.getElementById('profileIntakeCompose');
+    const profileIntakeLive = document.getElementById('profileIntakeLive');
+    const dictateProfileBtn = document.getElementById('dictateProfileBtn');
+    const profileIntakeStatus = document.getElementById('profileIntakeStatus');
+    const productIntentInput = document.getElementById('product_intent');
 
-    function parseChipValue(raw) {
-        if (!raw || !raw.trim()) return [];
-        return raw.split(/[,;]+/).map(s => s.trim()).filter(Boolean);
+    const PLACEHOLDER_HINTS = [
+        'Allergies: peanuts · Vegan · Want high-protein snacks for hiking…',
+        'Diabetic, on metformin · Low sodium · Dislike mushrooms…',
+        'Lactose intolerant · Moderately active · Prefer organic, minimal packaging…',
+        'Halal · Tree nut allergy · Looking for kid-friendly cereal…',
+        'Heart-healthy · Eco scores matter a lot · No palm oil…',
+        'Gluten-free · Celiac · Medications: levothyroxine…',
+    ];
+    let placeholderIndex = 0;
+    function rotateIntakePlaceholder() {
+        if (!profileIntakeText || profileIntakeText.value.trim() || document.activeElement === profileIntakeText) return;
+        placeholderIndex = (placeholderIndex + 1) % PLACEHOLDER_HINTS.length;
+        profileIntakeText.placeholder = PLACEHOLDER_HINTS[placeholderIndex];
     }
-
-    function syncChipField(fieldId) {
-        const hidden = document.getElementById(fieldId);
-        const cloud = document.getElementById(fieldId + '_cloud');
-        if (!hidden || !cloud) return;
-        const tags = parseChipValue(hidden.value);
-        cloud.innerHTML = '';
-        cloud.hidden = tags.length === 0;
-        tags.forEach(tag => {
-            const el = document.createElement('span');
-            el.className = 'nf-tag' + (fieldId === 'allergies' || fieldId === 'dislikes' ? ' nf-tag-warn' : '');
-            el.innerHTML = `${tag}<button type="button" class="nf-tag-x" aria-label="Remove ${tag}">&times;</button>`;
-            el.querySelector('.nf-tag-x').addEventListener('click', () => removeChip(fieldId, tag));
-            cloud.appendChild(el);
-        });
-        document.querySelectorAll(`.nf-chips[data-for="${fieldId}"] .nf-chip`).forEach(btn => {
-            const on = tags.includes(btn.dataset.value);
-            btn.classList.toggle('is-active', on);
-            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-        });
+    if (profileIntakeText) {
+        profileIntakeText.placeholder = PLACEHOLDER_HINTS[0];
+        setInterval(rotateIntakePlaceholder, 4500);
+        profileIntakeText.addEventListener('input', updatePrimaryCtaLabel);
     }
+    updatePrimaryCtaLabel();
 
-    function addChip(fieldId, value) {
-        const v = (value || '').trim();
-        if (!v) return;
-        const hidden = document.getElementById(fieldId);
-        const tags = parseChipValue(hidden.value);
-        if (tags.some(t => t.toLowerCase() === v.toLowerCase())) return;
-        tags.push(v);
-        hidden.value = tags.join(', ');
-        syncChipField(fieldId);
-    }
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    let dictating = false;
+    let dictateBaseText = '';
+    let dictateSessionFinal = '';
 
-    function removeChip(fieldId, value) {
-        const hidden = document.getElementById(fieldId);
-        const tags = parseChipValue(hidden.value).filter(t => t !== value);
-        hidden.value = tags.join(', ');
-        syncChipField(fieldId);
-    }
-
-    chipFields.forEach(fieldId => {
-        syncChipField(fieldId);
-        document.querySelectorAll(`.nf-chips[data-for="${fieldId}"] .nf-chip`).forEach(btn => {
-            btn.setAttribute('aria-pressed', 'false');
-            btn.addEventListener('click', () => {
-                const tags = parseChipValue(document.getElementById(fieldId).value);
-                if (tags.includes(btn.dataset.value)) removeChip(fieldId, btn.dataset.value);
-                else addChip(fieldId, btn.dataset.value);
-            });
-        });
-    });
-
-    document.querySelectorAll('.nf-add').forEach(input => {
-        input.addEventListener('keydown', e => {
-            if (e.key === 'Enter' || e.key === ',') {
-                e.preventDefault();
-                addChip(input.dataset.target, input.value.replace(/,/g, ''));
-                input.value = '';
+    function setDictateUi(active) {
+        if (profileIntakeCompose) profileIntakeCompose.classList.toggle('is-recording', active);
+        if (dictateProfileBtn) {
+            const icon = dictateProfileBtn.querySelector('i');
+            if (icon) {
+                icon.className = active ? 'fas fa-pause' : 'fas fa-microphone';
             }
-        });
-        input.addEventListener('blur', () => {
-            if (input.value.trim()) {
-                addChip(input.dataset.target, input.value);
-                input.value = '';
-            }
-        });
-    });
+            dictateProfileBtn.title = active ? 'Pause' : 'Dictate';
+            dictateProfileBtn.setAttribute('aria-label', active ? 'Pause recording' : 'Start voice input');
+            dictateProfileBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        }
+        if (!active && profileIntakeLive) {
+            profileIntakeLive.hidden = true;
+            profileIntakeLive.textContent = '';
+        } else if (active && profileIntakeLive) {
+            profileIntakeLive.hidden = false;
+            profileIntakeLive.textContent = 'Listening…';
+        }
+    }
 
-    function initPillGroup(containerId, hiddenId) {
-        const container = document.getElementById(containerId);
-        const hidden = document.getElementById(hiddenId);
-        if (!container || !hidden) return;
-        const pills = container.querySelectorAll('[data-value]');
-        pills.forEach(pill => {
-            if (pill.dataset.value === hidden.value) pill.classList.add('is-active');
-            pill.addEventListener('click', () => {
-                const isActive = pill.classList.contains('is-active');
-                pills.forEach(p => p.classList.remove('is-active'));
-                if (isActive) hidden.value = '';
-                else {
-                    pill.classList.add('is-active');
-                    hidden.value = pill.dataset.value;
+    function syncDictateTextarea(interim) {
+        if (!profileIntakeText) return;
+        const parts = [dictateBaseText, dictateSessionFinal.trim(), (interim || '').trim()].filter(Boolean);
+        profileIntakeText.value = parts.join(' ').replace(/\s+/g, ' ');
+    }
+
+    function stopDictation() {
+        dictating = false;
+        try { if (recognition) recognition.stop(); } catch (e) { /* ignore */ }
+        setDictateUi(false);
+    }
+
+    if (SpeechRecognition && dictateProfileBtn) {
+        dictateProfileBtn.hidden = false;
+        recognition = new SpeechRecognition();
+        recognition.continuous = true;
+        recognition.interimResults = true;
+        recognition.lang = document.documentElement.lang || 'en-US';
+        recognition.onresult = (event) => {
+            let interim = '';
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+                const transcript = event.results[i][0].transcript;
+                if (event.results[i].isFinal) {
+                    dictateSessionFinal += transcript;
+                } else {
+                    interim += transcript;
                 }
-            });
+            }
+            syncDictateTextarea(interim);
+            if (profileIntakeLive && dictating) {
+                profileIntakeLive.hidden = false;
+                profileIntakeLive.textContent = interim.trim()
+                    ? 'Live: ' + interim.trim()
+                    : 'Listening…';
+            }
+        };
+        recognition.onerror = () => {
+            stopDictation();
+        };
+        recognition.onend = () => {
+            if (dictating) {
+                try { recognition.start(); } catch (e) { stopDictation(); }
+                return;
+            }
+            setDictateUi(false);
+        };
+        dictateProfileBtn.addEventListener('click', () => {
+            if (!recognition) return;
+            if (dictating) {
+                stopDictation();
+                return;
+            }
+            dictateBaseText = (profileIntakeText && profileIntakeText.value || '').trim();
+            dictateSessionFinal = '';
+            dictating = true;
+            setDictateUi(true);
+            try {
+                recognition.start();
+            } catch (e) {
+                stopDictation();
+                setIntakeStatus('Could not start microphone.', true);
+            }
         });
     }
 
-    initPillGroup('activity_level_pills', 'activity_level');
-    initPillGroup('eco_concern_pills', 'eco_score_concern_level');
+    function setIntakeStatus(msg, isError) {
+        if (!profileIntakeStatus) return;
+        if (!msg) {
+            profileIntakeStatus.hidden = true;
+            profileIntakeStatus.textContent = '';
+            profileIntakeStatus.classList.remove('is-error');
+            return;
+        }
+        profileIntakeStatus.hidden = false;
+        profileIntakeStatus.textContent = msg;
+        profileIntakeStatus.classList.toggle('is-error', !!isError);
+    }
 
-    /* One profile fact open at a time */
-    document.querySelectorAll('.nf-fact').forEach(fact => {
-        fact.addEventListener('toggle', () => {
-            if (!fact.open) return;
-            document.querySelectorAll('.nf-fact').forEach(other => {
-                if (other !== fact) other.open = false;
-            });
-        });
+    window.addEventListener('pageshow', function () {
+        hideActionProgress();
+        clearPrimaryCtaBusy();
     });
 })();
 </script>

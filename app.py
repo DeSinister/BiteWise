@@ -1,6 +1,41 @@
-from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify
-from werkzeug.utils import secure_filename
 import os
+from pathlib import Path
+
+from dotenv import load_dotenv, find_dotenv
+
+_APP_ROOT = Path(__file__).resolve().parent
+_ENV_FILE = _APP_ROOT / ".env"
+
+
+def _bootstrap_dotenv() -> Path | None:
+    """Load repo .env first (overrides empty shell vars), then optional cwd .env."""
+    loaded_path: Path | None = None
+    if _ENV_FILE.is_file():
+        load_dotenv(_ENV_FILE, override=True)
+        loaded_path = _ENV_FILE
+    extra = find_dotenv(usecwd=True)
+    if extra:
+        load_dotenv(extra, override=True)
+        if loaded_path is None:
+            loaded_path = Path(extra)
+    return loaded_path
+
+
+_DOTENV_PATH = _bootstrap_dotenv()
+
+from flask import (
+    Flask,
+    Response,
+    render_template,
+    request,
+    redirect,
+    url_for,
+    session,
+    flash,
+    jsonify,
+    stream_with_context,
+)
+from werkzeug.utils import secure_filename
 
 import re
 import time
@@ -12,18 +47,88 @@ import uuid
 import json
 import anthropic
 
-from prompts import SYSTEM_PROMPT, build_user_message, validate_analysis_payload
+from prompts import (
+    SYSTEM_PROMPT,
+    build_user_message,
+    validate_analysis_payload,
+    PROFILE_EXTRACT_SYSTEM,
+    SEARCH_REWRITE_SYSTEM,
+    SUGGEST_PRODUCTS_SYSTEM,
+    build_profile_extract_message,
+    build_search_rewrite_message,
+    build_suggest_products_message,
+    validate_extracted_profile,
+    validate_search_alternatives,
+    validate_suggestion_queries,
+    infer_suggestion_mode,
+    filter_queries_for_mode,
+    normalize_suggestion_mode,
+)
+import usage_stats
+from prompts.humanize import humanize_shopper_text
 
 app = Flask(__name__, template_folder='templates')
 app.secret_key = os.environ.get('SECRET_KEY', 'fallback_secret_if_not_set')
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 app.config['UPLOAD_FOLDER'] = os.path.join(BASE_DIR, 'static', 'uploads')
+USAGE_STATS_PATH = usage_stats.stats_file_path(BASE_DIR)
+VISITOR_COOKIE = "bw_visitor_id"
+VISITOR_COOKIE_MAX_AGE = 60 * 60 * 24 * 400  # ~13 months
 
-# Check for API key
-api_key = os.environ.get('CLAUDE_API_KEY') or os.environ.get('ANTHROPIC_API_KEY')
+
+def _touch_visitor_from_request():
+    raw = request.cookies.get(VISITOR_COOKIE)
+    if usage_stats.is_valid_visitor_id(raw):
+        usage_stats.record_visitor(USAGE_STATS_PATH, raw)
+
+
+@app.before_request
+def _usage_track_visit():
+    if request.path in ("/api/stats", "/api/stat"):
+        return None
+    _touch_visitor_from_request()
+    return None
+
+
+@app.after_request
+def _usage_visitor_cookie(response):
+    if request.path in ("/api/stats", "/api/stat"):
+        return response
+    content_type = response.content_type or ""
+    if "text/html" not in content_type:
+        return response
+    raw = request.cookies.get(VISITOR_COOKIE)
+    if usage_stats.is_valid_visitor_id(raw):
+        return response
+    visitor_id = str(uuid.uuid4())
+    response.set_cookie(
+        VISITOR_COOKIE,
+        visitor_id,
+        max_age=VISITOR_COOKIE_MAX_AGE,
+        httponly=True,
+        samesite="Lax",
+        secure=request.is_secure,
+    )
+    usage_stats.record_visitor(USAGE_STATS_PATH, visitor_id)
+    return response
+
+# Check for API key (from .env and/or process environment)
+api_key = (os.environ.get("CLAUDE_API_KEY") or os.environ.get("ANTHROPIC_API_KEY") or "").strip()
 if not api_key:
-    print("WARNING: No Claude API key found. Set CLAUDE_API_KEY or ANTHROPIC_API_KEY environment variable.")
+    env_hint = (
+        f"Expected {_ENV_FILE} (exists={_ENV_FILE.is_file()})."
+        if _ENV_FILE.is_file()
+        else f"No {_ENV_FILE}; copy .env.example and add keys, or run ./scripts/run-dev.sh."
+    )
+    if _DOTENV_PATH:
+        env_hint = f"Loaded dotenv from {_DOTENV_PATH} but CLAUDE_API_KEY / ANTHROPIC_API_KEY still empty. {env_hint}"
+    print(
+        "WARNING: No Claude API key found. "
+        "Set CLAUDE_API_KEY or ANTHROPIC_API_KEY in .env or the environment. "
+        + env_hint,
+        flush=True,
+    )
 client = anthropic.Anthropic(api_key=api_key) if api_key else None
 
 # Override with CLAUDE_MODEL if you pin a specific snapshot in production.
@@ -218,6 +323,465 @@ def home():
     return render_template('index.html')
 
 
+@app.route('/api/stats')
+@app.route('/api/stat')
+def api_stats():
+    """Public running usage counters (unique visitors & completed analyses)."""
+    data = usage_stats.read_stats(USAGE_STATS_PATH)
+    return jsonify(usage_stats.public_snapshot(data))
+
+
+def _claude_json(system_prompt: str, user_message: str, *, max_tokens: int = 1024) -> dict:
+    if not client:
+        raise LLMProcessingError(
+            "Claude API client not initialized. Set CLAUDE_API_KEY or ANTHROPIC_API_KEY."
+        )
+    llm_response = client.messages.create(
+        model=CLAUDE_MODEL,
+        max_tokens=max_tokens,
+        system=system_prompt,
+        messages=[{"role": "user", "content": user_message}],
+    )
+    response_text = "".join(
+        block.text for block in llm_response.content if getattr(block, "type", None) == "text"
+    ).strip()
+    return extract_json_object(response_text)
+
+
+def _slim_off_product(product: dict) -> dict:
+    return {
+        "code": product.get("code"),
+        "product_name": product.get("product_name"),
+        "brands": product.get("brands"),
+        "image_front_small_url": product.get("image_front_small_url")
+        or product.get("image_thumb_url"),
+    }
+
+
+def _slim_off_products(products: list) -> list:
+    return [_slim_off_product(p) for p in (products or [])]
+
+
+def _normalize_product_key(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "", (name or "").lower())
+
+
+def _should_skip_suggestion_product(
+    product: dict,
+    *,
+    exclude_barcode: str = "",
+    exclude_name: str = "",
+    recent_search: str = "",
+) -> bool:
+    code = str(product.get("code") or "").strip()
+    if exclude_barcode and code and code == str(exclude_barcode).strip():
+        return True
+    pname = (product.get("product_name") or "").strip()
+    pn_key = _normalize_product_key(pname)
+    if not pn_key:
+        return False
+    for ref in (exclude_name, recent_search):
+        ref = (ref or "").strip()
+        if not ref:
+            continue
+        ref_key = _normalize_product_key(ref)
+        if not ref_key:
+            continue
+        if pn_key == ref_key:
+            return True
+        if len(ref_key) >= 5 and ref_key in pn_key and len(pn_key) - len(ref_key) < 8:
+            return True
+    return False
+
+
+def _heuristic_search_alternatives(query: str) -> list[dict]:
+    """Fallback rewrites when Claude is unavailable."""
+    q = (query or "").strip()
+    if not q:
+        return []
+    seen: set[str] = {q.lower()}
+    out: list[dict] = []
+
+    def add(alt: str, reason: str) -> None:
+        alt = re.sub(r"\s+", " ", (alt or "").strip())
+        if len(alt) < 2 or alt.lower() in seen:
+            return
+        seen.add(alt.lower())
+        out.append({"query": alt[:120], "reason": reason})
+
+    stripped = re.sub(r"\([^)]*\)", "", q).strip()
+    stripped = re.sub(r"[^\w\s\-&'.]", " ", stripped)
+    stripped = re.sub(r"\s+", " ", stripped).strip()
+    add(stripped, "Simplified wording")
+
+    parts = [p for p in q.split() if p]
+    if len(parts) > 2:
+        add(" ".join(parts[:2]), "Shorter search")
+    if parts:
+        add(parts[0], "Main keyword or brand")
+    return out[:3]
+
+
+def _search_alternatives_for_miss(original_query: str) -> list[dict]:
+    try:
+        raw = _claude_json(
+            SEARCH_REWRITE_SYSTEM,
+            build_search_rewrite_message(original_query),
+            max_tokens=512,
+        )
+        alts = validate_search_alternatives(raw)
+        if alts:
+            return alts
+    except Exception:
+        pass
+    return _heuristic_search_alternatives(original_query)
+
+
+PROFILE_FIELD_KEYS = (
+    "activity_level",
+    "dietary_style",
+    "clinical_conditions",
+    "medications",
+    "allergies",
+    "intolerances",
+    "dislikes",
+    "environmental_pref",
+    "eco_score_concern_level",
+    "profile_narrative",
+)
+
+
+def _profile_from_request_body(data: dict | None) -> dict:
+    data = data or {}
+    out = {k: (data.get(k) or "").strip() for k in PROFILE_FIELD_KEYS if k != "profile_narrative"}
+    out["profile_narrative"] = (data.get("profile_narrative") or "").strip()
+    return out
+
+
+def _profile_from_form(form) -> dict:
+    out = {k: (form.get(k) or "").strip() for k in PROFILE_FIELD_KEYS if k != "profile_narrative"}
+    out["profile_narrative"] = (form.get("profile_narrative") or "").strip()
+    return out
+
+
+def _profile_has_requirements(profile: dict, *, product_intent: str = "") -> bool:
+    profile = profile or {}
+    narrative = (profile.get("profile_narrative") or "").strip()
+    structured = any((profile.get(k) or "").strip() for k in PROFILE_FIELD_KEYS if k != "profile_narrative")
+    return structured or bool(narrative) or bool((product_intent or "").strip())
+
+
+@app.route("/api/profile-from-text", methods=["POST"])
+def profile_from_text():
+    """Map free-text or dictated profile description into form fields."""
+    payload = request.get_json(silent=True) or {}
+    text = (payload.get("text") or "").strip()
+    if not text:
+        return jsonify({"error": "empty_text"}), 400
+    if len(text) > 4000:
+        return jsonify({"error": "text_too_long"}), 400
+    try:
+        raw = _claude_json(
+            PROFILE_EXTRACT_SYSTEM,
+            build_profile_extract_message(text),
+            max_tokens=768,
+        )
+        profile = validate_extracted_profile(raw)
+        has_any = any(
+            profile.get(k)
+            for k in (
+                "allergies",
+                "intolerances",
+                "dietary_style",
+                "dislikes",
+                "clinical_conditions",
+                "medications",
+                "environmental_pref",
+                "activity_level",
+                "eco_score_concern_level",
+                "product_intent",
+            )
+        )
+        if not has_any:
+            return jsonify({"error": "nothing_extracted", "profile": profile}), 422
+        return jsonify({"profile": profile})
+    except LLMProcessingError as exc:
+        return jsonify({"error": str(exc)}), 503
+    except (ValueError, json.JSONDecodeError) as exc:
+        return jsonify({"error": f"parse_failed: {exc}"}), 502
+    except Exception as exc:
+        return jsonify({"error": f"llm_failed: {exc}"}), 502
+
+
+@app.route("/api/suggest-products", methods=["POST"])
+def suggest_products():
+    """Stream personalized product suggestions verified via Open Food Facts."""
+    payload = request.get_json(silent=True) or {}
+    profile = _profile_from_request_body(payload.get("profile"))
+    narrative = (payload.get("profile_narrative") or profile.get("profile_narrative") or "").strip()
+    profile["profile_narrative"] = narrative
+    product_intent = (payload.get("product_intent") or "").strip()
+    recent_search = (payload.get("recent_search") or "").strip()
+    selected_product_name = (payload.get("selected_product_name") or "").strip()
+    exclude_barcode = (payload.get("exclude_barcode") or "").strip()
+    exclude_name = (payload.get("exclude_name") or selected_product_name).strip()
+    mode = normalize_suggestion_mode(
+        (payload.get("mode") or "").strip()
+        or infer_suggestion_mode(
+            profile,
+            product_intent=product_intent,
+            recent_search=recent_search,
+            selected_product_name=selected_product_name,
+        )
+    )
+
+    def ndjson_line(obj: dict) -> str:
+        return json.dumps(obj, ensure_ascii=False) + "\n"
+
+    PLANNING_MSG = {
+        "profile_only": "Finding products that match your requirements…",
+        "search_only": "Finding similar products on Open Food Facts…",
+        "full": "Finding similar items and better fits for your goals…",
+    }
+
+    def generate():
+        inferred = infer_suggestion_mode(
+            profile,
+            product_intent=product_intent,
+            recent_search=recent_search,
+            selected_product_name=selected_product_name,
+        )
+        if not inferred:
+            yield ndjson_line(
+                {
+                    "phase": "error",
+                    "error": "Add requirements, or search a product, or both.",
+                }
+            )
+            yield ndjson_line({"phase": "done"})
+            return
+
+        if mode == "profile_only" and not _profile_has_requirements(profile, product_intent=product_intent):
+            yield ndjson_line(
+                {
+                    "phase": "error",
+                    "error": "Add your requirements before asking for product ideas.",
+                }
+            )
+            yield ndjson_line({"phase": "done"})
+            return
+        if mode == "search_only" and not (recent_search or selected_product_name):
+            yield ndjson_line(
+                {
+                    "phase": "error",
+                    "error": "Search a product name first for similar picks.",
+                }
+            )
+            yield ndjson_line({"phase": "done"})
+            return
+
+        yield ndjson_line({"phase": "starting", "mode": mode})
+        yield ndjson_line(
+            {
+                "phase": "route",
+                "mode": mode,
+                "message": PLANNING_MSG.get(mode, PLANNING_MSG["full"]),
+            }
+        )
+        yield ndjson_line(
+            {
+                "phase": "planning",
+                "mode": mode,
+                "message": PLANNING_MSG.get(mode, PLANNING_MSG["full"]),
+            }
+        )
+        try:
+            raw = _claude_json(
+                SUGGEST_PRODUCTS_SYSTEM,
+                build_suggest_products_message(
+                    profile,
+                    mode=mode,
+                    product_intent=product_intent,
+                    recent_search=recent_search,
+                    selected_product_name=selected_product_name,
+                    exclude_barcode=exclude_barcode,
+                    exclude_name=exclude_name,
+                    profile_narrative=narrative,
+                ),
+                max_tokens=1024,
+            )
+            queries = filter_queries_for_mode(
+                validate_suggestion_queries(raw), mode
+            )
+        except LLMProcessingError as exc:
+            yield ndjson_line({"phase": "error", "error": str(exc)})
+            yield ndjson_line({"phase": "done"})
+            return
+        except Exception as exc:
+            yield ndjson_line({"phase": "error", "error": str(exc)})
+            yield ndjson_line({"phase": "done"})
+            return
+
+        if not queries:
+            yield ndjson_line({"phase": "error", "error": "no_queries"})
+            yield ndjson_line({"phase": "done"})
+            return
+
+        for item in queries:
+            query = item["query"]
+            kind = item["kind"]
+            why = item.get("why") or ""
+            yield ndjson_line(
+                {"phase": "fetching", "query": query, "kind": kind, "why": why}
+            )
+            try:
+                result = search_open_food_facts(query, page_size=3)
+                products = result.get("products") or []
+                if products:
+                    chosen = None
+                    for candidate in products:
+                        if not _should_skip_suggestion_product(
+                            candidate,
+                            exclude_barcode=exclude_barcode,
+                            exclude_name=exclude_name,
+                            recent_search=recent_search,
+                        ):
+                            chosen = candidate
+                            break
+                    if chosen:
+                        slim = _slim_off_product(chosen)
+                        yield ndjson_line(
+                            {
+                                "phase": "found",
+                                "query": query,
+                                "kind": kind,
+                                "why": why,
+                                "product": slim,
+                            }
+                        )
+                    else:
+                        yield ndjson_line(
+                            {"phase": "miss", "query": query, "kind": kind}
+                        )
+                else:
+                    yield ndjson_line({"phase": "miss", "query": query, "kind": kind})
+            except Exception:
+                yield ndjson_line({"phase": "miss", "query": query, "kind": kind})
+        yield ndjson_line({"phase": "done", "mode": mode})
+
+    return Response(
+        stream_with_context(generate()),
+        mimetype="application/x-ndjson",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@app.route("/api/product-search-smart", methods=["POST"])
+def product_search_smart():
+    """Search OFF; on zero hits, rewrite the query and retry with live status."""
+    payload = request.get_json(silent=True) or {}
+    original = (payload.get("q") or "").strip()
+    try:
+        page_size = int(payload.get("page_size", 5))
+    except (TypeError, ValueError):
+        page_size = 5
+    page_size = max(1, min(page_size, 20))
+
+    if not original:
+        return jsonify({"error": "empty_query"}), 400
+
+    def ndjson_line(obj: dict) -> str:
+        return json.dumps(obj, ensure_ascii=False) + "\n"
+
+    def generate():
+        yield ndjson_line({"phase": "searching", "query": original})
+        first = search_open_food_facts(original, page_size=page_size)
+        products = first.get("products") or []
+        if first.get("error") and first.get("error") != "empty_query":
+            yield ndjson_line({"phase": "error", "error": first.get("error")})
+            yield ndjson_line({"phase": "done"})
+            return
+        if products:
+            yield ndjson_line(
+                {
+                    "phase": "found",
+                    "query": original,
+                    "rewritten": False,
+                    "products": _slim_off_products(products),
+                }
+            )
+            yield ndjson_line({"phase": "done", "original_not_found": False})
+            return
+
+        yield ndjson_line(
+            {
+                "phase": "original_miss",
+                "query": original,
+                "message": f'No matches on Open Food Facts for "{original}".',
+            }
+        )
+        yield ndjson_line({"phase": "rewriting"})
+        alternatives = _search_alternatives_for_miss(original)
+        if not alternatives:
+            yield ndjson_line(
+                {
+                    "phase": "exhausted",
+                    "message": "Could not suggest a better search.",
+                }
+            )
+            yield ndjson_line({"phase": "done", "original_not_found": True})
+            return
+
+        seen_queries: set[str] = {original.lower()}
+        found_any = False
+        for alt in alternatives:
+            query = alt["query"]
+            if query.lower() in seen_queries:
+                continue
+            seen_queries.add(query.lower())
+            reason = alt.get("reason") or ""
+            yield ndjson_line(
+                {
+                    "phase": "fetching",
+                    "query": query,
+                    "reason": reason,
+                }
+            )
+            result = search_open_food_facts(query, page_size=page_size)
+            hits = result.get("products") or []
+            if hits:
+                yield ndjson_line(
+                    {
+                        "phase": "found",
+                        "query": query,
+                        "rewritten": True,
+                        "original_query": original,
+                        "reason": reason,
+                        "products": _slim_off_products(hits),
+                    }
+                )
+                found_any = True
+                break
+            yield ndjson_line({"phase": "rewrite_miss", "query": query})
+
+        if not found_any:
+            yield ndjson_line(
+                {
+                    "phase": "exhausted",
+                    "message": "Rewrites still returned no Open Food Facts matches.",
+                }
+            )
+        yield ndjson_line(
+            {"phase": "done", "original_not_found": not found_any, "rewritten": found_any}
+        )
+
+    return Response(
+        stream_with_context(generate()),
+        mimetype="application/x-ndjson",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
 @app.route('/api/product-search')
 def product_search():
     """Proxy Open Food Facts search with retries (avoids flaky browser→OFF 503s)."""
@@ -326,28 +890,90 @@ class LLMProcessingError(Exception):
     pass
 
 
+def _humanize_insight_blob(blob: str) -> str:
+    if not blob:
+        return blob
+    parts = []
+    for chunk in blob.split(";"):
+        chunk = chunk.strip()
+        if not chunk:
+            continue
+        if chunk[0].lower() in "lmh" and len(chunk) > 1:
+            parts.append(chunk[0] + humanize_shopper_text(chunk[1:]))
+        else:
+            parts.append(humanize_shopper_text(chunk))
+    return ";".join(parts)
+
+
+def _humanize_analysis_copy(info: dict) -> None:
+    for key in ("nutrition_score_desc", "health_score_desc", "eco_score_desc"):
+        if info.get(key):
+            info[key] = humanize_shopper_text(str(info[key]))
+    if info.get("other_info"):
+        info["other_info"] = _humanize_insight_blob(str(info["other_info"]))
+    if info.get("conservation_conditions"):
+        raw = info["conservation_conditions"]
+        if isinstance(raw, str):
+            info["conservation_conditions"] = _humanize_insight_blob(raw)
+
+
+def post_analyze_suggest_mode(
+    profile: dict,
+    *,
+    recent_search: str = "",
+    product_intent: str = "",
+) -> str:
+    """After analyze: profile → similar + goal fits; else search-only similars."""
+    if _profile_has_requirements(profile, product_intent=product_intent):
+        return "full"
+    return "search_only"
+
+
+def _render_analysis_result(
+    info: dict,
+    user_profile: dict,
+    *,
+    product_intent: str = "",
+    recent_search: str = "",
+    error: str | None = None,
+    success: str | None = None,
+):
+    mode = post_analyze_suggest_mode(
+        user_profile,
+        recent_search=recent_search,
+        product_intent=product_intent,
+    )
+    return render_template(
+        "result.html",
+        result=info,
+        user_profile=user_profile,
+        product_intent=product_intent,
+        recent_search=recent_search,
+        suggest_mode=mode,
+        error=error,
+        success=success,
+    )
+
+
 @app.route('/upload', methods=['GET', 'POST'])
 def upload():
     error = ""
 
     if request.method == 'POST':
-        user_dietary_profile = {
-            'activity_level': request.form.get('activity_level', ''),
-            'dietary_style': request.form.get('dietary_style', ''),
-            'clinical_conditions': request.form.get('clinical_conditions', ''),
-            'medications': request.form.get('medications', ''),
-            'allergies': request.form.get('allergies', ''),
-            'intolerances': request.form.get('intolerances', ''),
-            'dislikes': request.form.get('dislikes', ''),
-            'environmental_pref': request.form.get('environmental_pref', ''),
-            'eco_score_concern_level': request.form.get('eco_score_concern_level', '')
-        }
+        user_dietary_profile = _profile_from_form(request.form)
+        product_intent = request.form.get('product_intent', '').strip()
+        recent_search = request.form.get('recent_search', '').strip()
         print("SAMPLE:")
         file = request.files.get('photo')
         barcode_input = request.form.get('manual-barcode', '').strip() or request.form.get("selected_barcode").strip()
 
         if not file and not barcode_input:
-            return render_template('upload.html', error='Please upload a photo or enter a barcode.')
+            return render_template(
+                'upload.html',
+                error='Pick a product first (Search, Barcode, Upload, or Camera), then Analyze. '
+                'If you only described your needs, press Analyze and we’ll fetch matching products in the rail.',
+                profile_narrative=user_dietary_profile.get('profile_narrative', ''),
+            )
 
         if file:
             try:
@@ -395,7 +1021,14 @@ def upload():
             if type(info['conservation_conditions']) == list:
                 info['conservation_conditions'] = 'm'+ ', '.join(info['conservation_conditions'])
             info['other_info'] = ""
-            return render_template('result.html', result=info, error=f"Sorry, AI insights not available. Please check if CLAUDE_API_KEY is set.")
+            usage_stats.record_analysis(USAGE_STATS_PATH)
+            return _render_analysis_result(
+                info,
+                user_dietary_profile,
+                product_intent=product_intent,
+                recent_search=recent_search,
+                error="Sorry, AI insights not available. Please check if CLAUDE_API_KEY is set.",
+            )
 
         score_map = {
                     "Very Very Low": 0,
@@ -439,10 +1072,31 @@ def upload():
             disclaimer = str(llm_powered_scores.get("disclaimer") or "").strip()
             if disclaimer:
                 info['other_info'] = (info['other_info'] + ";" if info['other_info'] else "") + "l" + disclaimer
+            _humanize_analysis_copy(info)
         except Exception as e:
-            return render_template('result.html', result=info, error=f"Error While Mapping Data {e}")
-        return render_template('result.html', result=info, success="Item Found")
-    return render_template('upload.html', error=error, success="", log_id=None)
+            usage_stats.record_analysis(USAGE_STATS_PATH)
+            return _render_analysis_result(
+                info,
+                user_dietary_profile,
+                product_intent=product_intent,
+                recent_search=recent_search,
+                error=f"Error While Mapping Data {e}",
+            )
+        usage_stats.record_analysis(USAGE_STATS_PATH)
+        return _render_analysis_result(
+            info,
+            user_dietary_profile,
+            product_intent=product_intent,
+            recent_search=recent_search,
+            success="Item Found",
+        )
+    return render_template(
+        'upload.html',
+        error=error,
+        success="",
+        log_id=None,
+        profile_narrative=request.args.get('profile_narrative', ''),
+    )
 
 
 if __name__ == '__main__':
