@@ -1,6 +1,8 @@
+import os
+
 from dotenv import load_dotenv
 
-load_dotenv()
+load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 
 from flask import (
     Flask,
@@ -15,7 +17,6 @@ from flask import (
     stream_with_context,
 )
 from werkzeug.utils import secure_filename
-import os
 
 import re
 import time
