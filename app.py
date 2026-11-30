@@ -119,7 +119,7 @@ if not api_key:
     env_hint = (
         f"Expected {_ENV_FILE} (exists={_ENV_FILE.is_file()})."
         if _ENV_FILE.is_file()
-        else f"No {_ENV_FILE}; copy .env.example and add keys, or run ./scripts/run-dev.sh."
+        else f"No {_ENV_FILE}; add CLAUDE_API_KEY in .env (see README.md) or run ./scripts/run-dev.sh."
     )
     if _DOTENV_PATH:
         env_hint = f"Loaded dotenv from {_DOTENV_PATH} but CLAUDE_API_KEY / ANTHROPIC_API_KEY still empty. {env_hint}"

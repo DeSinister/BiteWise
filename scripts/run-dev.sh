@@ -10,7 +10,7 @@ if [[ -f "$ROOT/.env" ]]; then
   set +a
   echo "run-dev: sourced $ROOT/.env" >&2
 else
-  echo "run-dev: no $ROOT/.env — create one from .env.example" >&2
+  echo "run-dev: no $ROOT/.env — add CLAUDE_API_KEY and SECRET_KEY (see README.md)" >&2
 fi
 
 export PYTHONUNBUFFERED=1
