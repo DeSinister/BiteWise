@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: bitewise
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: RENDER
+        value: "true"
+      - key: USAGE_STATS_PATH
+        value: /var/data/usage_stats.json
+    disk:
+      name: bitewise-usage-stats
+      mountPath: /var/data
+      sizeGB: 1

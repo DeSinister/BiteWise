@@ -71,6 +71,7 @@ app = Flask(__name__, template_folder='templates')
 app.secret_key = os.environ.get('SECRET_KEY', 'fallback_secret_if_not_set')
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
+usage_stats.configure(repo_root=BASE_DIR)
 app.config['UPLOAD_FOLDER'] = os.path.join(BASE_DIR, 'static', 'uploads')
 USAGE_STATS_PATH = usage_stats.stats_file_path(BASE_DIR)
 VISITOR_COOKIE = "bw_visitor_id"
@@ -326,7 +327,7 @@ def home():
 @app.route('/api/stats')
 @app.route('/api/stat')
 def api_stats():
-    """Public running usage counters (unique visitors & completed analyses)."""
+    """Public usage counters (floored across deploys via baseline file + optional disk)."""
     data = usage_stats.read_stats(USAGE_STATS_PATH)
     return jsonify(usage_stats.public_snapshot(data))
 
@@ -627,6 +628,7 @@ def suggest_products():
             yield ndjson_line({"phase": "done"})
             return
 
+        profile_hits = 0
         for item in queries:
             query = item["query"]
             kind = item["kind"]
@@ -650,6 +652,8 @@ def suggest_products():
                             break
                     if chosen:
                         slim = _slim_off_product(chosen)
+                        if mode == "profile_only":
+                            profile_hits += 1
                         yield ndjson_line(
                             {
                                 "phase": "found",
@@ -667,6 +671,8 @@ def suggest_products():
                     yield ndjson_line({"phase": "miss", "query": query, "kind": kind})
             except Exception:
                 yield ndjson_line({"phase": "miss", "query": query, "kind": kind})
+        if profile_hits > 0:
+            usage_stats.record_profile_product_finds(USAGE_STATS_PATH)
         yield ndjson_line({"phase": "done", "mode": mode})
 
     return Response(
@@ -694,6 +700,14 @@ def product_search_smart():
         return json.dumps(obj, ensure_ascii=False) + "\n"
 
     def generate():
+        search_logged = False
+
+        def _log_search_once() -> None:
+            nonlocal search_logged
+            if not search_logged:
+                usage_stats.record_off_search(USAGE_STATS_PATH)
+                search_logged = True
+
         yield ndjson_line({"phase": "searching", "query": original})
         first = search_open_food_facts(original, page_size=page_size)
         products = first.get("products") or []
@@ -702,6 +716,7 @@ def product_search_smart():
             yield ndjson_line({"phase": "done"})
             return
         if products:
+            _log_search_once()
             yield ndjson_line(
                 {
                     "phase": "found",
@@ -750,6 +765,7 @@ def product_search_smart():
             result = search_open_food_facts(query, page_size=page_size)
             hits = result.get("products") or []
             if hits:
+                _log_search_once()
                 yield ndjson_line(
                     {
                         "phase": "found",

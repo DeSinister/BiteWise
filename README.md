@@ -48,9 +48,32 @@ Open [http://127.0.0.1:8000](http://127.0.0.1:8000).
 | `static/` | Styles and client scripts |
 | `scripts/ai_safety_eval.py` | Optional eval harness against a running server |
 
-## Deploy
+## Deploy (Render)
 
-Runs on Render with Gunicorn (`Dockerfile`). Set `CLAUDE_API_KEY` and `SECRET_KEY` in the host environment.
+Runs with Gunicorn (`Dockerfile`). Set `CLAUDE_API_KEY` and `SECRET_KEY` in the Render dashboard.
+
+**Usage stats survive deploys** when you use a persistent disk (see `render.yaml`):
+
+- Disk mounted at `/var/data`
+- `USAGE_STATS_PATH=/var/data/usage_stats.json`
+
+Counters also **floor** at values in `data/usage_stats.baseline.json` (committed), so a fresh container never shows zero after you bump the baseline.
+
+Public JSON: `GET /api/stat` or `/api/stats`
+
+| Field | Meaning |
+|-------|---------|
+| `unique_visitors` | Browsers with a visitor cookie |
+| `completed_analyses` | Full analyze reports |
+| `profile_product_finds` | “Find food products” flows that returned hits |
+| `off_searches` | Successful Open Food Facts name searches |
+
+After a traffic milestone:
+
+```bash
+python3 scripts/bump-stats-baseline.py --url https://bitewise-min.onrender.com/api/stat
+git add data/usage_stats.baseline.json && git commit -m "Bump public stats baseline"
+```
 
 ## Disclaimer
 
