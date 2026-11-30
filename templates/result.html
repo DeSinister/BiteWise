@@ -330,7 +330,7 @@ Not available
         btn.innerHTML = (img ? '<img src="' + img + '" alt="" loading="lazy">' : '<div class="nf-result-ph" aria-hidden="true"></div>') +
             '<div><strong>' + pname + '</strong><span>' + brand + '</span>' +
             (why ? '<span class="nf-hint">' + why + '</span>' : '') +
-            '<span class="nf-result-src">OFF verified · tap for full analysis</span></div>';
+            '<span class="nf-result-src">Open Food Facts verified · tap for full analysis</span></div>';
         form.addEventListener('submit', function () {
             appendSpinner('Analyzing ' + pname + ' with your profile…', 'reanalyze');
         });
@@ -342,8 +342,8 @@ Not available
     if (introEl) {
         const hasProfile = ctx.profile && Object.keys(ctx.profile).some(function (k) { return (ctx.profile[k] || '').trim(); });
         introEl.textContent = mode === 'full' && hasProfile
-            ? 'Tap a product for the same personalized report — similar options and picks that match your requirements (not the item you just analyzed).'
-            : 'Tap a product for the same style of analysis — similar foods on Open Food Facts (not the one you just analyzed).';
+            ? 'Tap a product for the same personalized report. Similar options and better goal matches (not the item you just analyzed).'
+            : 'Tap a product for the same style of analysis. Similar foods on Open Food Facts (not the one you just analyzed).';
     }
 
     appendSpinner(mode === 'full' ? 'Finding similar items and better goal matches…' : 'Finding similar products…', 'plan');

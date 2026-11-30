@@ -16,14 +16,23 @@
             <p class="nf-serving">Identify 1 product · then personalize in depth</p>
             <p class="nf-hint nf-scan-intro"><a class="nf-linkish" href="{{ url_for('home') }}#how-it-works">New here?</a> Pick how you identify the package (below), optionally describe your needs, then use the big button at the bottom.</p>
 
-            <details class="nf-howto-scan" open>
-                <summary class="nf-row nf-row-thick"><span>Quick start</span><span>4 steps</span></summary>
-                <ol class="nf-howto-steps">
-                    <li><strong>Product</strong> — Search by name (easiest), type a barcode, upload/camera a barcode photo, or describe your needs and tap <em>Find food products</em> to pick from the rail.</li>
-                    <li><strong>Your needs</strong> (optional) — Diet, allergies, meds, goals; mic icon for dictation.</li>
-                    <li><strong>Pick a match</strong> — Right-hand rail shows Open Food Facts results; click one to lock it in.</li>
-                    <li><strong>Analyze</strong> — Personalized nutrition, health, and eco scores; more product ideas at the bottom of the report.</li>
-                </ol>
+            <details class="nf-howto-scan">
+                <summary class="nf-row nf-row-thick"><span>Three paths</span><span>pick yours</span></summary>
+                <div class="nf-path-grid nf-path-grid-compact">
+                    <div class="nf-path-card nf-path-card-compact">
+                        <p class="nf-path-title">1 · Product only</p>
+                        <p class="nf-path-lede">Search, barcode, upload, or camera. Leave needs blank. <strong>Analyze</strong>.</p>
+                    </div>
+                    <div class="nf-path-card nf-path-card-compact">
+                        <p class="nf-path-title">2 · Needs only</p>
+                        <p class="nf-path-lede">Describe yourself. <strong>Find food products</strong>. Pick from Open Food Facts rail. <strong>Analyze</strong>.</p>
+                    </div>
+                    <div class="nf-path-card nf-path-card-compact">
+                        <p class="nf-path-title">3 · Both</p>
+                        <p class="nf-path-lede">Product + needs text. One <strong>Analyze</strong> for full personalization and follow-up picks.</p>
+                    </div>
+                </div>
+                <p class="nf-hint nf-scan-path-more"><a class="nf-linkish" href="{{ url_for('home') }}#how-it-works">Full guide on About</a></p>
             </details>
 
             <div class="nf-methods" role="tablist" aria-label="Product identification method">
@@ -37,7 +46,7 @@
                 <div class="nf-panel is-active" data-panel="upload" role="tabpanel" aria-labelledby="tab-upload">
                     <div class="nf-drop" id="uploadZone">
                         <strong>Drop barcode photo</strong>
-                        <span>JPG, PNG, or WEBP — or click to choose</span>
+                        <span>JPG, PNG, or WEBP, or click to choose</span>
                         <input type="file" name="photo" id="photoInput" accept="image/*" hidden>
                     </div>
                     <div class="nf-preview" id="imagePreview" hidden>
@@ -92,7 +101,7 @@
 
             <section class="nf-intake" aria-labelledby="nf-intake-heading">
                 <p class="nf-label" id="nf-intake-heading">Your needs <span class="nf-hint nf-intake-optional">optional</span></p>
-                <p class="nf-hint nf-routes-hint">Type or dictate diet, allergies, meds, activity, eco prefs, and what you’re shopping for. With only a description, the button reads <strong>Find food products</strong> — after you pick from the rail it becomes <strong>Analyze</strong>.</p>
+                <p class="nf-hint nf-routes-hint">Optional. Type or dictate diet, allergies, meds, activity, eco prefs, and what you want to buy. With only this filled in, the main button reads <strong>Find food products</strong>. After you pick from the Open Food Facts rail it becomes <strong>Analyze</strong>.</p>
                 <div class="nf-intake-compose" id="profileIntakeCompose">
                     <textarea class="nf-input nf-intake-text" id="profileIntakeText" name="profile_narrative" rows="4" placeholder="Allergies: peanuts and tree nuts · Vegan · Moderately active · Care about low packaging…" aria-describedby="profileIntakeLive" data-placeholder-rotate>{{ profile_narrative or '' }}</textarea>
                     <button type="button" class="nf-intake-mic" id="dictateProfileBtn" hidden aria-label="Start voice input" title="Dictate">
@@ -376,7 +385,7 @@
                 railProductImg.hidden = true;
             }
             railEndpoint.textContent = selectedBarcode.value
-                ? `OFF code · ${selectedBarcode.value}`
+                ? `Open Food Facts · ${selectedBarcode.value}`
                 : 'Ready for analysis';
         }
         setApiState('ready', 'Ready');
@@ -536,7 +545,7 @@
         btn.type = 'button';
         btn.className = 'nf-result';
         btn.setAttribute('role', 'option');
-        btn.innerHTML = `${img ? `<img src="${img}" alt="" loading="lazy">` : '<div class="nf-result-ph" aria-hidden="true"></div>'}<div><strong>${pname}</strong><span>${brand} · ${barcode}</span>${meta}<span class="nf-result-src">OFF API</span></div>`;
+        btn.innerHTML = `${img ? `<img src="${img}" alt="" loading="lazy">` : '<div class="nf-result-ph" aria-hidden="true"></div>'}<div><strong>${pname}</strong><span>${brand} · ${barcode}</span>${meta}<span class="nf-result-src">Open Food Facts</span></div>`;
         btn.addEventListener('click', () => {
             resultsList.querySelectorAll('.nf-result').forEach(c => c.classList.remove('is-selected'));
             btn.classList.add('is-selected');
@@ -630,7 +639,7 @@
                             note.textContent = `Not found on Open Food Facts for “${event.original_query || trimmed}”.`;
                             list.appendChild(note);
                             if (event.reason) {
-                                appendRailSpinnerLine(event.reason + ' — trying “' + event.query + '”', 'search-rewrite-note');
+                                appendRailSpinnerLine(event.reason + '. Trying “' + event.query + '”.', 'search-rewrite-note');
                             }
                         }
                         if (!list.querySelector('.nf-search-match-label')) {
@@ -667,7 +676,7 @@
                         const q = event.query || '';
                         setApiState('loading', 'Trying to fetch ' + q + '…');
                         removeRailSpinnerLine('search-rewrite');
-                        const reason = event.reason ? event.reason + ' — ' : '';
+                        const reason = event.reason ? event.reason + '. ' : '';
                         appendRailSpinnerLine(reason + 'Trying to fetch ' + q + ' on Open Food Facts…', 'rewrite-fetch-' + q);
                     } else if (phase === 'rewrite_miss') {
                         removeRailSpinnerLine('rewrite-fetch-' + event.query);
@@ -682,7 +691,7 @@
                         list.appendChild(msg);
                         setApiState('empty', '0 hits');
                     } else if (phase === 'error') {
-                        list.innerHTML = '<div class="nf-result nf-result-status">Search failed. Open Food Facts is busy — try again in a moment.</div>';
+                        list.innerHTML = '<div class="nf-result nf-result-status">Search failed. Open Food Facts is busy. Try again in a moment.</div>';
                         setApiState('error', 'Unreachable');
                     } else if (phase === 'done') {
                         if (!rendered) {
@@ -696,7 +705,7 @@
                 }
             }
         } catch (err) {
-            list.innerHTML = `<div class="nf-result nf-result-status">Search failed. Open Food Facts is busy — try again in a moment.</div>`;
+            list.innerHTML = `<div class="nf-result nf-result-status">Search failed. Open Food Facts is busy. Try again in a moment.</div>`;
             setApiState('error', 'Unreachable');
         }
     });
@@ -776,7 +785,7 @@
 
     function needsMessageForMissingProduct() {
         if (userHasDescribedNeeds()) {
-            return 'Describe what you need (done) — we’ll load matching products in the rail. Pick one, then press Analyze again.';
+            return 'We will load matching products in the rail. Pick one, then press Analyze again.';
         }
         if (activeMethod === 'search') return 'Search Open Food Facts and select a product, then Analyze.';
         if (activeMethod === 'barcode') return 'Enter a barcode, then Analyze.';
@@ -841,7 +850,7 @@
                             setBanner(pname, p.brands || '', img);
                             if (productName) productName.value = pname;
                             validationMsg.hidden = false;
-                            validationMsg.textContent = 'Product selected — press Analyze for your personalized report.';
+                            validationMsg.textContent = 'Product selected. Press Analyze for your personalized report.';
                             updatePrimaryCtaLabel();
                         });
                         resultsList.appendChild(btn);

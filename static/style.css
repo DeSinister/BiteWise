@@ -6552,30 +6552,137 @@ body.theme-scan .brand-text {
     box-shadow: none;
 }
 
-.nf-home-cta-secondary {
-    display: inline-flex;
-    margin-top: 0.65rem;
-    text-decoration: none;
+.nf-home-cta-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 0.65rem;
 }
 
-.nf-howto-steps {
-    margin: 0.75rem 0 0;
-    padding-left: 1.25rem;
+.nf-home-cta-alt {
+    min-width: 12rem;
+    min-height: 3.25rem;
+    padding: 0.95rem 1.4rem;
+    justify-content: center;
+    text-align: center;
+    font-weight: 800;
+    text-decoration: none;
+    border: 2px solid #111111;
+    box-sizing: border-box;
+}
+
+.nf-path-grid {
     display: grid;
-    gap: 0.65rem;
-    font-size: 0.92rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.85rem;
+    margin-top: 1rem;
+}
+
+@media (max-width: 900px) {
+    .nf-path-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.nf-path-card {
+    border: 2px solid #111111;
+    padding: 0.85rem 0.95rem 1rem;
+    background: #ffffff;
+}
+
+.nf-path-num {
+    margin: 0 0 0.35rem;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #555555;
+}
+
+.nf-path-title {
+    margin: 0 0 0.35rem;
+    font-size: 1.05rem;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    color: #111111;
+}
+
+.nf-path-lede {
+    margin: 0 0 0.65rem;
+    font-size: 0.88rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: #333333;
+}
+
+.nf-path-steps {
+    margin: 0 0 0.75rem;
+    padding-left: 1.15rem;
+    font-size: 0.86rem;
+    font-weight: 500;
     line-height: 1.45;
     color: #222222;
 }
 
-.nf-howto-steps-home li {
-    list-style: decimal;
+.nf-path-outcome {
+    margin: 0;
+    padding-top: 0.65rem;
+    border-top: 1px solid #dddddd;
+    font-size: 0.82rem;
+    font-weight: 700;
+    line-height: 1.4;
+    color: #444444;
 }
 
-.nf-howto-steps-home li p {
-    margin: 0.25rem 0 0;
+.nf-value-list {
+    margin: 0.75rem 0 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 0.75rem;
+}
+
+.nf-value-list li {
+    padding: 0.65rem 0.75rem;
+    border: 1px solid #111111;
+    font-size: 0.9rem;
     font-weight: 500;
-    color: #333333;
+    line-height: 1.45;
+    color: #222222;
+}
+
+.nf-about-disclaimer {
+    margin-top: 1rem;
+}
+
+.nf-path-grid-compact {
+    margin-top: 0.65rem;
+    grid-template-columns: 1fr;
+    gap: 0.5rem;
+}
+
+@media (min-width: 720px) {
+    .nf-path-grid-compact {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+.nf-path-card-compact {
+    padding: 0.65rem 0.75rem;
+}
+
+.nf-path-card-compact .nf-path-title {
+    font-size: 0.92rem;
+    margin-bottom: 0.25rem;
+}
+
+.nf-path-card-compact .nf-path-lede {
+    margin: 0;
+    font-size: 0.82rem;
+}
+
+.nf-scan-path-more {
+    margin: 0.65rem 0 0;
 }
 
 .nf-howto-scan {
