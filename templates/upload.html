@@ -81,7 +81,7 @@
 
             <section class="nf-intake" aria-labelledby="nf-intake-heading">
                 <p class="nf-label" id="nf-intake-heading">Tell us about you</p>
-                <p class="nf-hint nf-routes-hint">Fill requirements (optional), find a product, then <strong>Analyze</strong>. After your scores, we suggest more products from Open Food Facts — similar to what you analyzed, and better fits when your profile is complete.</p>
+                <p class="nf-hint nf-routes-hint">Describe your needs here. <strong>Fill my profile</strong> → <strong>Find products for my profile</strong> → pick one in the rail → <strong>Analyze</strong>. Analyze always needs a product; your description alone is not enough to score yet.</p>
                 <div class="nf-intake-compose" id="profileIntakeCompose">
                     <textarea class="nf-input nf-intake-text" id="profileIntakeText" rows="4" placeholder="I'm vegan, allergic to peanuts, on metformin, moderately active, and I care a lot about eco packaging. Looking for a high-protein oat milk." aria-describedby="profileIntakeLive"></textarea>
                     <button type="button" class="nf-intake-mic" id="dictateProfileBtn" hidden aria-label="Start voice input" title="Dictate">
@@ -222,12 +222,11 @@
         </div>
 
         <p class="nf-validation" id="formValidationMsg" hidden role="alert"></p>
-        <p class="nf-analyze-progress nf-spinner-line" id="analyzeProgress" hidden role="status">
-            <span class="nf-inline-spin" aria-hidden="true"></span>
-            <span id="analyzeProgressText">Analyzing…</span>
-        </p>
-
         <button type="submit" class="nf-cta" id="analyzeBtn">Analyze</button>
+        <p class="nf-analyze-progress" id="analyzeProgress" hidden role="status" aria-live="polite">
+            <span class="nf-inline-spin" aria-hidden="true"></span>
+            <span id="analyzeProgressText"></span>
+        </p>
     </form>
 
     <aside class="nf-rail" aria-label="Live product lookup">
@@ -852,17 +851,44 @@
         return Object.values(p).some(v => v) || (productIntentInput && productIntentInput.value.trim());
     }
 
+    function userHasDescribedNeeds() {
+        const intake = document.getElementById('profileIntakeText');
+        const intakeText = intake && intake.value.trim();
+        return profileFormHasData() || !!intakeText;
+    }
+
+    function needsMessageForMissingProduct() {
+        if (!userHasDescribedNeeds()) {
+            if (activeMethod === 'search') return 'Search Open Food Facts and select a product, then Analyze.';
+            if (activeMethod === 'barcode') return 'Enter a barcode, then Analyze.';
+            if (activeMethod === 'camera') return 'Capture a barcode photo, then Analyze.';
+            return 'Identify a product (Search is easiest), then Analyze.';
+        }
+        const intakeOnly = document.getElementById('profileIntakeText');
+        if (intakeOnly && intakeOnly.value.trim() && !profileFormHasData()) {
+            return 'Tap Fill my profile, then Find products for my profile, pick one from the rail, then Analyze.';
+        }
+        return 'Your requirements are set. Use Find products for my profile or Search, pick a product in the rail, then Analyze.';
+    }
+
     uploadForm.addEventListener('submit', (e) => {
+        const analyzeProgress = document.getElementById('analyzeProgress');
+        if (analyzeProgress) analyzeProgress.hidden = true;
+
         if (!hasProduct()) {
             e.preventDefault();
             validationMsg.hidden = false;
-            const base = profileFormHasData()
-                ? 'Your profile is saved — pick a product first (Search, Barcode, Upload, or Camera), then Analyze. Or use Find products for my profile.'
-                : '';
-            if (activeMethod === 'search') validationMsg.textContent = base || 'Search and select a product match first.';
-            else if (activeMethod === 'barcode') validationMsg.textContent = base || 'Enter a barcode number first.';
-            else if (activeMethod === 'camera') validationMsg.textContent = base || 'Capture a barcode photo first.';
-            else validationMsg.textContent = base || 'Upload a barcode photo first.';
+            validationMsg.textContent = needsMessageForMissingProduct();
+            const findBtn = document.getElementById('findProductsBtn');
+            if (userHasDescribedNeeds() && findBtn) {
+                findBtn.classList.add('nf-cta-flash');
+                setTimeout(() => findBtn.classList.remove('nf-cta-flash'), 2400);
+            }
+            const analyzeBtn = document.getElementById('analyzeBtn');
+            if (analyzeBtn) {
+                analyzeBtn.disabled = false;
+                analyzeBtn.textContent = 'Analyze';
+            }
             return;
         }
         validationMsg.hidden = true;
@@ -872,7 +898,6 @@
             const fromBanner = !banner.hidden && bannerLabel ? bannerLabel.textContent.trim() : '';
             recentSearch.value = fromSearch || fromBanner;
         }
-        const analyzeProgress = document.getElementById('analyzeProgress');
         const analyzeProgressText = document.getElementById('analyzeProgressText');
         if (analyzeProgress) analyzeProgress.hidden = false;
         if (analyzeProgressText) {
@@ -1259,6 +1284,16 @@
             }
         });
     }
+
+    window.addEventListener('pageshow', function () {
+        const ap = document.getElementById('analyzeProgress');
+        if (ap) ap.hidden = true;
+        const btn = document.getElementById('analyzeBtn');
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = 'Analyze';
+        }
+    });
 
     /* One profile fact open at a time */
     document.querySelectorAll('.nf-fact').forEach(fact => {
