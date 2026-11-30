@@ -81,9 +81,14 @@
             <section class="nf-intake" aria-labelledby="nf-intake-heading">
                 <p class="nf-label" id="nf-intake-heading">Tell us about you</p>
                 <p class="nf-hint">Type or dictate once — we&apos;ll fill allergies, diet, and health below. Name a snack or product if you have one in mind.</p>
-                <textarea class="nf-input nf-intake-text" id="profileIntakeText" rows="4" placeholder="I'm vegan, allergic to peanuts, on metformin, moderately active, and I care a lot about eco packaging. Looking for a high-protein oat milk."></textarea>
+                <div class="nf-intake-compose" id="profileIntakeCompose">
+                    <textarea class="nf-input nf-intake-text" id="profileIntakeText" rows="4" placeholder="I'm vegan, allergic to peanuts, on metformin, moderately active, and I care a lot about eco packaging. Looking for a high-protein oat milk." aria-describedby="profileIntakeLive"></textarea>
+                    <button type="button" class="nf-intake-mic" id="dictateProfileBtn" hidden aria-label="Start voice input" title="Dictate">
+                        <i class="fas fa-microphone" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <p class="nf-intake-live" id="profileIntakeLive" hidden role="status" aria-live="polite"></p>
                 <div class="nf-intake-actions">
-                    <button type="button" class="nf-secondary" id="dictateProfileBtn" hidden>Speak</button>
                     <button type="button" class="nf-secondary" id="fillProfileBtn">Fill my profile</button>
                     <button type="button" class="nf-secondary nf-intake-suggest" id="suggestProductsBtn">Suggest products</button>
                 </div>
@@ -922,6 +927,8 @@
     initPillGroup('eco_concern_pills', 'eco_score_concern_level');
 
     const profileIntakeText = document.getElementById('profileIntakeText');
+    const profileIntakeCompose = document.getElementById('profileIntakeCompose');
+    const profileIntakeLive = document.getElementById('profileIntakeLive');
     const fillProfileBtn = document.getElementById('fillProfileBtn');
     const dictateProfileBtn = document.getElementById('dictateProfileBtn');
     const suggestProductsBtn = document.getElementById('suggestProductsBtn');
@@ -931,6 +938,40 @@
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     let recognition = null;
     let dictating = false;
+    let dictateBaseText = '';
+    let dictateSessionFinal = '';
+
+    function setDictateUi(active) {
+        if (profileIntakeCompose) profileIntakeCompose.classList.toggle('is-recording', active);
+        if (dictateProfileBtn) {
+            const icon = dictateProfileBtn.querySelector('i');
+            if (icon) {
+                icon.className = active ? 'fas fa-pause' : 'fas fa-microphone';
+            }
+            dictateProfileBtn.title = active ? 'Pause' : 'Dictate';
+            dictateProfileBtn.setAttribute('aria-label', active ? 'Pause recording' : 'Start voice input');
+            dictateProfileBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        }
+        if (!active && profileIntakeLive) {
+            profileIntakeLive.hidden = true;
+            profileIntakeLive.textContent = '';
+        } else if (active && profileIntakeLive) {
+            profileIntakeLive.hidden = false;
+            profileIntakeLive.textContent = 'Listening…';
+        }
+    }
+
+    function syncDictateTextarea(interim) {
+        if (!profileIntakeText) return;
+        const parts = [dictateBaseText, dictateSessionFinal.trim(), (interim || '').trim()].filter(Boolean);
+        profileIntakeText.value = parts.join(' ').replace(/\s+/g, ' ');
+    }
+
+    function stopDictation() {
+        dictating = false;
+        try { if (recognition) recognition.stop(); } catch (e) { /* ignore */ }
+        setDictateUi(false);
+    }
 
     if (SpeechRecognition && dictateProfileBtn) {
         dictateProfileBtn.hidden = false;
@@ -939,37 +980,48 @@
         recognition.interimResults = true;
         recognition.lang = document.documentElement.lang || 'en-US';
         recognition.onresult = (event) => {
-            let chunk = '';
+            let interim = '';
             for (let i = event.resultIndex; i < event.results.length; i++) {
-                chunk += event.results[i][0].transcript;
+                const transcript = event.results[i][0].transcript;
+                if (event.results[i].isFinal) {
+                    dictateSessionFinal += transcript;
+                } else {
+                    interim += transcript;
+                }
             }
-            if (profileIntakeText) {
-                profileIntakeText.value = (profileIntakeText.value + ' ' + chunk).trim().replace(/\s+/g, ' ');
+            syncDictateTextarea(interim);
+            if (profileIntakeLive && dictating) {
+                profileIntakeLive.hidden = false;
+                profileIntakeLive.textContent = interim.trim()
+                    ? 'Live: ' + interim.trim()
+                    : 'Listening…';
             }
         };
         recognition.onerror = () => {
-            dictating = false;
-            if (dictateProfileBtn) dictateProfileBtn.textContent = 'Speak';
+            stopDictation();
         };
         recognition.onend = () => {
             if (dictating) {
-                try { recognition.start(); } catch (e) { dictating = false; }
+                try { recognition.start(); } catch (e) { stopDictation(); }
+                return;
             }
-            if (!dictating && dictateProfileBtn) dictateProfileBtn.textContent = 'Speak';
+            setDictateUi(false);
         };
         dictateProfileBtn.addEventListener('click', () => {
             if (!recognition) return;
             if (dictating) {
-                dictating = false;
-                recognition.stop();
-                dictateProfileBtn.textContent = 'Speak';
+                stopDictation();
                 return;
             }
+            dictateBaseText = (profileIntakeText && profileIntakeText.value || '').trim();
+            dictateSessionFinal = '';
             dictating = true;
-            dictateProfileBtn.textContent = 'Stop';
-            try { recognition.start(); } catch (e) {
-                dictating = false;
-                dictateProfileBtn.textContent = 'Speak';
+            setDictateUi(true);
+            try {
+                recognition.start();
+            } catch (e) {
+                stopDictation();
+                setIntakeStatus('Could not start microphone.', true);
             }
         });
     }
