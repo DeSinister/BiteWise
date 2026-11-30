@@ -788,6 +788,48 @@ class LLMProcessingError(Exception):
     pass
 
 
+def post_analyze_suggest_mode(
+    profile: dict,
+    *,
+    recent_search: str = "",
+    product_intent: str = "",
+) -> str:
+    """After analyze: full when profile + search; else similar-only picks."""
+    has_profile = any((v or "").strip() for v in (profile or {}).values()) or bool(
+        (product_intent or "").strip()
+    )
+    recent = (recent_search or "").strip()
+    if has_profile and recent:
+        return "full"
+    return "search_only"
+
+
+def _render_analysis_result(
+    info: dict,
+    user_profile: dict,
+    *,
+    product_intent: str = "",
+    recent_search: str = "",
+    error: str | None = None,
+    success: str | None = None,
+):
+    mode = post_analyze_suggest_mode(
+        user_profile,
+        recent_search=recent_search,
+        product_intent=product_intent,
+    )
+    return render_template(
+        "result.html",
+        result=info,
+        user_profile=user_profile,
+        product_intent=product_intent,
+        recent_search=recent_search,
+        suggest_mode=mode,
+        error=error,
+        success=success,
+    )
+
+
 @app.route('/upload', methods=['GET', 'POST'])
 def upload():
     error = ""
@@ -804,6 +846,8 @@ def upload():
             'environmental_pref': request.form.get('environmental_pref', ''),
             'eco_score_concern_level': request.form.get('eco_score_concern_level', '')
         }
+        product_intent = request.form.get('product_intent', '').strip()
+        recent_search = request.form.get('recent_search', '').strip()
         print("SAMPLE:")
         file = request.files.get('photo')
         barcode_input = request.form.get('manual-barcode', '').strip() or request.form.get("selected_barcode").strip()
@@ -858,7 +902,13 @@ def upload():
                 info['conservation_conditions'] = 'm'+ ', '.join(info['conservation_conditions'])
             info['other_info'] = ""
             usage_stats.record_analysis(USAGE_STATS_PATH)
-            return render_template('result.html', result=info, error=f"Sorry, AI insights not available. Please check if CLAUDE_API_KEY is set.")
+            return _render_analysis_result(
+                info,
+                user_dietary_profile,
+                product_intent=product_intent,
+                recent_search=recent_search,
+                error="Sorry, AI insights not available. Please check if CLAUDE_API_KEY is set.",
+            )
 
         score_map = {
                     "Very Very Low": 0,
@@ -904,9 +954,21 @@ def upload():
                 info['other_info'] = (info['other_info'] + ";" if info['other_info'] else "") + "l" + disclaimer
         except Exception as e:
             usage_stats.record_analysis(USAGE_STATS_PATH)
-            return render_template('result.html', result=info, error=f"Error While Mapping Data {e}")
+            return _render_analysis_result(
+                info,
+                user_dietary_profile,
+                product_intent=product_intent,
+                recent_search=recent_search,
+                error=f"Error While Mapping Data {e}",
+            )
         usage_stats.record_analysis(USAGE_STATS_PATH)
-        return render_template('result.html', result=info, success="Item Found")
+        return _render_analysis_result(
+            info,
+            user_dietary_profile,
+            product_intent=product_intent,
+            recent_search=recent_search,
+            success="Item Found",
+        )
     return render_template('upload.html', error=error, success="", log_id=None)
 
 

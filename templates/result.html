@@ -213,15 +213,153 @@ Not available
                 </p>
             </section>
 
-            <section class="nf-label-section nf-label-section-last" aria-label="Storage">
+            <section class="nf-label-section" aria-label="Storage">
                 <p class="nf-label">Storage</p>
                 <div class="nf-insight-list">
                     {{ insight_rows(result.conservation_conditions, 'No storage details available.') }}
                 </div>
+            </section>
+
+            <section class="nf-label-section nf-label-section-last nf-post-suggest" aria-label="More products" id="postAnalyzeSuggest">
+                <p class="nf-label">More products to explore</p>
+                <p class="nf-hint" id="postSuggestIntro"></p>
+                <div id="postSuggestStatus" class="nf-post-suggest-status" role="status" aria-live="polite"></div>
+                <p class="nf-label nf-post-suggest-sub" id="postSuggestSimilarLabel" hidden>Similar on Open Food Facts</p>
+                <div id="postSuggestSimilar" class="nf-post-suggest-list"></div>
+                <p class="nf-label nf-post-suggest-sub" id="postSuggestFitsLabel" hidden>Better fits for your goals</p>
+                <div id="postSuggestFits" class="nf-post-suggest-list"></div>
             </section>
         </article>
 
         <a class="nf-cta nf-result-cta" href="{{ url_for('upload') }}">Analyze another</a>
     </div>
 </main>
+<script type="application/json" id="postAnalyzeContext">{{ {
+    'profile': user_profile|default({}),
+    'product_intent': product_intent|default(''),
+    'recent_search': recent_search|default(''),
+    'selected_product_name': result.product_name or '',
+    'barcode': result.barcode or '',
+    'mode': suggest_mode|default('search_only'),
+    'upload_url': url_for('upload')
+}|tojson }}</script>
+<script>
+(function () {
+    const ctxEl = document.getElementById('postAnalyzeContext');
+    if (!ctxEl) return;
+    let ctx;
+    try { ctx = JSON.parse(ctxEl.textContent); } catch (e) { return; }
+
+    const statusEl = document.getElementById('postSuggestStatus');
+    const similarEl = document.getElementById('postSuggestSimilar');
+    const fitsEl = document.getElementById('postSuggestFits');
+    const introEl = document.getElementById('postSuggestIntro');
+    const similarLabel = document.getElementById('postSuggestSimilarLabel');
+    const fitsLabel = document.getElementById('postSuggestFitsLabel');
+
+    function setStatus(html) {
+        if (!statusEl) return;
+        statusEl.innerHTML = html;
+    }
+
+    function appendSpinner(text, key) {
+        const row = document.createElement('div');
+        row.className = 'nf-result-fetch-line nf-spinner-line';
+        row.dataset.spinnerKey = key || '';
+        row.innerHTML = '<span class="nf-inline-spin" aria-hidden="true"></span><span class="nf-spinner-text"></span>';
+        row.querySelector('.nf-spinner-text').textContent = text;
+        statusEl.appendChild(row);
+        return row;
+    }
+
+    function removeSpinner(key) {
+        if (!key) return;
+        statusEl.querySelectorAll('[data-spinner-key="' + key + '"]').forEach(el => el.remove());
+    }
+
+    function appendCard(product, kind, why) {
+        if (String(product.code) === String(ctx.barcode)) return;
+        const list = kind === 'new_fit' ? fitsEl : similarEl;
+        if (!list) return;
+        if (kind === 'new_fit' && fitsLabel) fitsLabel.hidden = false;
+        if (kind !== 'new_fit' && similarLabel) similarLabel.hidden = false;
+        const pname = product.product_name || 'Unnamed product';
+        const brand = product.brands || '';
+        const img = product.image_front_small_url || '';
+        const card = document.createElement('a');
+        card.className = 'nf-post-suggest-card';
+        card.href = ctx.upload_url + '#scan-form';
+        card.innerHTML = (img ? '<img src="' + img + '" alt="" loading="lazy">' : '<div class="nf-result-ph" aria-hidden="true"></div>') +
+            '<div><strong>' + pname + '</strong><span>' + brand + '</span>' +
+            (why ? '<span class="nf-hint">' + why + '</span>' : '') +
+            '<span class="nf-result-src">OFF verified · analyze next</span></div>';
+        list.appendChild(card);
+    }
+
+    const mode = ctx.mode || 'search_only';
+    if (introEl) {
+        introEl.textContent = mode === 'full'
+            ? 'After your scores — similar items to what you searched, plus picks that match your requirements (verified on Open Food Facts).'
+            : 'After your scores — similar packaged foods on Open Food Facts you might compare next.';
+    }
+
+    appendSpinner(mode === 'full' ? 'Finding similar items and better goal matches…' : 'Finding similar products…', 'plan');
+
+    fetch('/api/suggest-products', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            mode: mode,
+            profile: ctx.profile,
+            product_intent: ctx.product_intent,
+            recent_search: ctx.recent_search || ctx.selected_product_name,
+            selected_product_name: ctx.selected_product_name,
+        }),
+    }).then(function (response) {
+        if (!response.ok || !response.body) throw new Error('bad response');
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        function pump() {
+            return reader.read().then(function (chunk) {
+                if (chunk.done) return;
+                buffer += decoder.decode(chunk.value, { stream: true });
+                const lines = buffer.split('\n');
+                buffer = lines.pop() || '';
+                lines.forEach(function (line) {
+                    if (!line.trim()) return;
+                    let event;
+                    try { event = JSON.parse(line); } catch (e) { return; }
+                    if (event.phase === 'planning' || event.phase === 'route') {
+                        removeSpinner('plan');
+                        appendSpinner(event.message || 'Planning…', 'plan');
+                    } else if (event.phase === 'fetching') {
+                        removeSpinner('plan');
+                        appendSpinner('Trying to fetch ' + event.query + ' on Open Food Facts…', 'fetch-' + event.query);
+                    } else if (event.phase === 'found' && event.product) {
+                        removeSpinner('fetch-' + event.query);
+                        appendCard(event.product, event.kind || 'similar', event.why || '');
+                    } else if (event.phase === 'miss') {
+                        removeSpinner('fetch-' + event.query);
+                        const miss = document.createElement('div');
+                        miss.className = 'nf-result-miss';
+                        miss.textContent = "Couldn't confirm " + event.query + ' on Open Food Facts';
+                        statusEl.appendChild(miss);
+                    } else if (event.phase === 'error') {
+                        removeSpinner('plan');
+                        setStatus('<div class="nf-result nf-result-status">' + (event.error || 'Suggestions unavailable') + '</div>');
+                    } else if (event.phase === 'done') {
+                        removeSpinner('plan');
+                        statusEl.querySelectorAll('.nf-spinner-line').forEach(function (el) { el.remove(); });
+                    }
+                });
+                return pump();
+            });
+        }
+        return pump();
+    }).catch(function () {
+        setStatus('<div class="nf-result nf-result-status">Could not load suggestions. Try Analyze another later.</div>');
+    });
+})();
+</script>
 {% endblock %}
