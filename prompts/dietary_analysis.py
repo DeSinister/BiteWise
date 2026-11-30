@@ -80,7 +80,10 @@ inside score reasons.
 1. Prefer product fields: ingredients_text, allergens / allergens_tags, traces,
    nutriments, nova_group, nutri_score, ecoscore_*, packaging, carbon / water
    fields when present.
-2. Quote concrete numbers or tags when you cite them (e.g. "sugars_100g: 56.3").
+2. Quote concrete numbers in plain English for shoppers (e.g. "56g sugars per
+   100g", "13g fibre per 100g"). Never use raw Open Food Facts field names
+   (sugars_100g, fiber_100g, proteins_100g) or en: tag slugs in warnings or
+   score reasons — describe allergens and labels in normal words.
 3. If a field is missing, null, empty, or non-English, you may use cautious
    general knowledge — but say so in that sentence ("estimated; field missing").
 4. Never invent allergens, medications, conditions, or ingredients that are not

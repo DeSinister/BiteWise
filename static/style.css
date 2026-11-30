@@ -6552,6 +6552,52 @@ body.theme-scan .brand-text {
     box-shadow: none;
 }
 
+.nf-home-cta-secondary {
+    display: inline-flex;
+    margin-top: 0.65rem;
+    text-decoration: none;
+}
+
+.nf-howto-steps {
+    margin: 0.75rem 0 0;
+    padding-left: 1.25rem;
+    display: grid;
+    gap: 0.65rem;
+    font-size: 0.92rem;
+    line-height: 1.45;
+    color: #222222;
+}
+
+.nf-howto-steps-home li {
+    list-style: decimal;
+}
+
+.nf-howto-steps-home li p {
+    margin: 0.25rem 0 0;
+    font-weight: 500;
+    color: #333333;
+}
+
+.nf-howto-scan {
+    margin: 0.85rem 0 1rem;
+    border: 1px solid #111111;
+    padding: 0.35rem 0.85rem 0.85rem;
+    background: #fafafa;
+}
+
+.nf-howto-scan summary {
+    cursor: pointer;
+    font-weight: 700;
+}
+
+.nf-scan-intro {
+    margin: 0.35rem 0 0.75rem;
+}
+
+.nf-why-grid .nf-fact-line {
+    align-items: flex-start;
+}
+
 .nf-home-hero-visual {
     position: relative;
     display: flex;

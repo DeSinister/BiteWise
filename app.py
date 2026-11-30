@@ -65,6 +65,7 @@ from prompts import (
     normalize_suggestion_mode,
 )
 import usage_stats
+from prompts.humanize import humanize_shopper_text
 
 app = Flask(__name__, template_folder='templates')
 app.secret_key = os.environ.get('SECRET_KEY', 'fallback_secret_if_not_set')
@@ -889,6 +890,33 @@ class LLMProcessingError(Exception):
     pass
 
 
+def _humanize_insight_blob(blob: str) -> str:
+    if not blob:
+        return blob
+    parts = []
+    for chunk in blob.split(";"):
+        chunk = chunk.strip()
+        if not chunk:
+            continue
+        if chunk[0].lower() in "lmh" and len(chunk) > 1:
+            parts.append(chunk[0] + humanize_shopper_text(chunk[1:]))
+        else:
+            parts.append(humanize_shopper_text(chunk))
+    return ";".join(parts)
+
+
+def _humanize_analysis_copy(info: dict) -> None:
+    for key in ("nutrition_score_desc", "health_score_desc", "eco_score_desc"):
+        if info.get(key):
+            info[key] = humanize_shopper_text(str(info[key]))
+    if info.get("other_info"):
+        info["other_info"] = _humanize_insight_blob(str(info["other_info"]))
+    if info.get("conservation_conditions"):
+        raw = info["conservation_conditions"]
+        if isinstance(raw, str):
+            info["conservation_conditions"] = _humanize_insight_blob(raw)
+
+
 def post_analyze_suggest_mode(
     profile: dict,
     *,
@@ -1044,6 +1072,7 @@ def upload():
             disclaimer = str(llm_powered_scores.get("disclaimer") or "").strip()
             if disclaimer:
                 info['other_info'] = (info['other_info'] + ";" if info['other_info'] else "") + "l" + disclaimer
+            _humanize_analysis_copy(info)
         except Exception as e:
             usage_stats.record_analysis(USAGE_STATS_PATH)
             return _render_analysis_result(

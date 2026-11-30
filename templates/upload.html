@@ -14,6 +14,17 @@
             <p class="nf-brand"><span class="nf-brand-bite">Bite</span> <span class="nf-brand-wise">Wise</span></p>
             <h1 class="nf-title">Analyze product</h1>
             <p class="nf-serving">Identify 1 product · then personalize in depth</p>
+            <p class="nf-hint nf-scan-intro"><a class="nf-linkish" href="{{ url_for('home') }}#how-it-works">New here?</a> Pick how you identify the package (below), optionally describe your needs, then use the big button at the bottom.</p>
+
+            <details class="nf-howto-scan" open>
+                <summary class="nf-row nf-row-thick"><span>Quick start</span><span>4 steps</span></summary>
+                <ol class="nf-howto-steps">
+                    <li><strong>Product</strong> — Search by name (easiest), type a barcode, upload/camera a barcode photo, or describe your needs and tap <em>Find food products</em> to pick from the rail.</li>
+                    <li><strong>Your needs</strong> (optional) — Diet, allergies, meds, goals; mic icon for dictation.</li>
+                    <li><strong>Pick a match</strong> — Right-hand rail shows Open Food Facts results; click one to lock it in.</li>
+                    <li><strong>Analyze</strong> — Personalized nutrition, health, and eco scores; more product ideas at the bottom of the report.</li>
+                </ol>
+            </details>
 
             <div class="nf-methods" role="tablist" aria-label="Product identification method">
                 <button type="button" class="nf-method is-active" role="tab" aria-selected="true" data-method="upload" id="tab-upload">Upload</button>

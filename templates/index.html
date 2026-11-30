@@ -10,7 +10,8 @@
             <p class="nf-brand nf-home-brand"><span class="nf-brand-bite">Bite</span> <span class="nf-brand-wise">Wise</span></p>
             <h1 class="nf-home-title">Food analysis that fits you</h1>
             <p class="nf-home-lede">Scan a product. Get nutrition, health, and eco scores shaped by your allergies, diet, and preferences.</p>
-            <a class="nf-cta nf-home-cta" href="{{ url_for('upload') }}#scan-form">Analyze a product</a>
+            <a class="nf-cta nf-home-cta" href="{{ url_for('upload') }}#scan-form">Start scanning</a>
+            <a class="nf-secondary nf-home-cta-secondary" href="#how-it-works">How it works</a>
         </div>
         <div class="nf-home-hero-visual">
             <div class="phone-mockup" aria-hidden="true">
@@ -40,6 +41,45 @@
                 </div>
             </div>
             <div class="scan-particles"></div>
+        </div>
+    </section>
+
+    <section class="nf-home-panel" id="how-it-works" aria-labelledby="how-it-works-title">
+        <div class="nf-sheet nf-home-sheet">
+            <h2 class="nf-home-section-title" id="how-it-works-title">How to use BiteWise</h2>
+            <p class="nf-home-section-lede">One page to scan or search, optional voice-friendly profile text, and a live results rail tied to Open Food Facts.</p>
+            <ol class="nf-howto-steps nf-howto-steps-home">
+                <li>
+                    <strong>Identify a product</strong>
+                    <p>Search by name, enter a barcode, snap/upload a barcode photo, or—if you only know what you want—describe your needs and tap <strong>Find food products</strong> to get verified picks in the rail.</p>
+                </li>
+                <li>
+                    <strong>Describe yourself (optional)</strong>
+                    <p>Allergies, diet (vegan, halal, keto), medications, activity, eco preferences—type or dictate. No accordion forms; the AI reads your words directly.</p>
+                </li>
+                <li>
+                    <strong>Analyze</strong>
+                    <p>Get nutrition, health, and environment scores tailored to you, plus alerts for allergens and diet conflicts—not generic label trivia.</p>
+                </li>
+                <li>
+                    <strong>Explore more</strong>
+                    <p>After each report, tap similar or better-fit products from Open Food Facts for another full analysis with your profile carried over.</p>
+                </li>
+            </ol>
+        </div>
+    </section>
+
+    <section class="nf-home-panel" aria-labelledby="why-bewise">
+        <div class="nf-sheet nf-home-sheet">
+            <h2 class="nf-home-section-title" id="why-bewise">Why it’s useful</h2>
+            <div class="nf-fact-table nf-home-facts nf-why-grid">
+                <div class="nf-fact-line"><span>Allergy-aware</span><span>Flags allergens and traces against what you said matters</span></div>
+                <div class="nf-fact-line"><span>Med &amp; condition aware</span><span>Highlights sugar, sodium, gluten, and common drug–food notes</span></div>
+                <div class="nf-fact-line"><span>Live OFF data</span><span>Search with query rewrite when nothing matches; verified barcodes</span></div>
+                <div class="nf-fact-line"><span>Product ideas</span><span>Similar items and better goal matches after every analyze</span></div>
+                <div class="nf-fact-line"><span>Eco lens</span><span>Packaging and impact when OFF has it—weighted by your prefs</span></div>
+                <div class="nf-fact-line"><span>Not medical advice</span><span>Decision support to compare options faster in the aisle</span></div>
+            </div>
         </div>
     </section>
 
