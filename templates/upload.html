@@ -80,7 +80,7 @@
 
             <section class="nf-intake" aria-labelledby="nf-intake-heading">
                 <p class="nf-label" id="nf-intake-heading">Tell us about you</p>
-                <p class="nf-hint">Type or dictate once — we fill your profile and the rail shows Open Food Facts picks (similar + new fits) with a spinner for each step. Search a product name for the same personalized rail.</p>
+                <p class="nf-hint nf-routes-hint">Three ways to shop: (1) Enter requirements and <strong>Suggest products for me</strong> — no search needed. (2) Search only in the Search tab — analyze that item; we show similar OFF products. (3) Do both — search plus profile for similar items and better goal matches.</p>
                 <div class="nf-intake-compose" id="profileIntakeCompose">
                     <textarea class="nf-input nf-intake-text" id="profileIntakeText" rows="4" placeholder="I'm vegan, allergic to peanuts, on metformin, moderately active, and I care a lot about eco packaging. Looking for a high-protein oat milk." aria-describedby="profileIntakeLive"></textarea>
                     <button type="button" class="nf-intake-mic" id="dictateProfileBtn" hidden aria-label="Start voice input" title="Dictate">
@@ -90,7 +90,7 @@
                 <p class="nf-intake-live" id="profileIntakeLive" hidden role="status" aria-live="polite"></p>
                 <div class="nf-intake-actions">
                     <button type="button" class="nf-secondary" id="fillProfileBtn">Fill my profile</button>
-                    <button type="button" class="nf-secondary nf-intake-suggest" id="suggestProductsBtn">Refresh picks</button>
+                    <button type="button" class="nf-secondary nf-intake-suggest" id="suggestProductsBtn">Suggest products for me</button>
                 </div>
                 <p class="nf-intake-status" id="profileIntakeStatus" hidden role="status"></p>
             </section>
@@ -457,13 +457,43 @@
         resultsList.querySelectorAll('[data-spinner-key="' + key + '"]').forEach(el => el.remove());
     }
 
-    function ensureSuggestSectionHeader() {
-        if (!resultsList || document.getElementById('nfSuggestSectionHeader')) return;
-        const h = document.createElement('p');
-        h.className = 'nf-label nf-suggest-divider';
-        h.id = 'nfSuggestSectionHeader';
-        h.textContent = 'Personalized picks for you';
-        resultsList.appendChild(h);
+    const SUGGEST_SECTION_LABELS = {
+        profile_only: 'Products that match your requirements',
+        search_only: 'Similar on Open Food Facts',
+        full: 'Similar and better fits for your goals',
+    };
+
+    function profileIsFilled() {
+        const profile = collectProfilePayload();
+        if (Object.values(profile).some(v => v)) return true;
+        return !!(productIntentInput && productIntentInput.value.trim());
+    }
+
+    function hasSearchContext() {
+        if (productName && productName.value.trim()) return true;
+        return !!(bannerLabel && !banner.hidden && bannerLabel.textContent.trim());
+    }
+
+    function deriveSuggestMode() {
+        const p = profileIsFilled();
+        const s = hasSearchContext();
+        if (p && s) return 'full';
+        if (s) return 'search_only';
+        if (p) return 'profile_only';
+        return null;
+    }
+
+    function ensureSuggestSectionHeader(mode) {
+        if (!resultsList) return;
+        let h = document.getElementById('nfSuggestSectionHeader');
+        const label = SUGGEST_SECTION_LABELS[mode] || SUGGEST_SECTION_LABELS.full;
+        if (!h) {
+            h = document.createElement('p');
+            h.className = 'nf-label nf-suggest-divider';
+            h.id = 'nfSuggestSectionHeader';
+            resultsList.appendChild(h);
+        }
+        h.textContent = label;
     }
 
     function collectProfilePayload() {
@@ -477,14 +507,6 @@
             profile[id] = el ? (el.value || '').trim() : '';
         });
         return profile;
-    }
-
-    function hasSuggestionContext() {
-        const profile = collectProfilePayload();
-        if (Object.values(profile).some(v => v)) return true;
-        if (productIntentInput && productIntentInput.value.trim()) return true;
-        if (productName && productName.value.trim()) return true;
-        return !!(bannerLabel && !banner.hidden && bannerLabel.textContent.trim());
     }
 
     function kindLabel(kind) {
@@ -518,14 +540,25 @@
     async function runPersonalizedSuggestions(options) {
         options = options || {};
         if (!resultsList || (suggestInFlight && options.skipIfRunning)) return;
-        if (!hasSuggestionContext()) {
-            if (!options.quiet) setIntakeStatus('Add allergies, diet, or search a product to get picks.', true);
+
+        const mode = options.mode || deriveSuggestMode();
+        if (!mode) {
+            if (!options.quiet) setIntakeStatus('Add requirements, search a product, or both.', true);
+            return;
+        }
+        if (mode === 'profile_only' && !profileIsFilled()) {
+            if (!options.quiet) setIntakeStatus('Enter or fill your requirements first.', true);
+            return;
+        }
+        if (mode === 'search_only' && !hasSearchContext()) {
+            if (!options.quiet) setIntakeStatus('Search a product name first (Search tab).', true);
             return;
         }
 
         suggestInFlight = true;
         const profile = collectProfilePayload();
         const body = {
+            mode,
             profile,
             product_intent: productIntentInput ? productIntentInput.value.trim() : '',
             recent_search: productName ? productName.value.trim() : '',
@@ -537,24 +570,32 @@
         if (railProductCard) railProductCard.hidden = true;
 
         if (options.append) {
-            ensureSuggestSectionHeader();
+            ensureSuggestSectionHeader(mode);
         } else {
             resultsList.innerHTML = '';
-            if (railTitle) railTitle.textContent = 'Personalized picks';
+            const titles = {
+                profile_only: 'Product ideas',
+                search_only: 'Search',
+                full: 'Your personalized rail',
+            };
+            if (railTitle) railTitle.textContent = titles[mode] || 'Results';
         }
+        ensureSuggestSectionHeader(mode);
 
-        if (!options.append) {
-            appendRailSpinnerLine('Planning personalized picks…', 'suggest-planning');
-        } else {
-            appendRailSpinnerLine('Updating picks for your profile…', 'suggest-planning');
-        }
-        setApiState('loading', 'Personalizing…');
+        const planningMsg = {
+            profile_only: 'Planning products for your requirements…',
+            search_only: 'Finding similar products on Open Food Facts…',
+            full: 'Finding similar items and better goal matches…',
+        }[mode];
+        appendRailSpinnerLine(planningMsg, 'suggest-planning');
+        setApiState('loading', mode === 'search_only' ? 'Similar…' : 'Personalizing…');
         validationMsg.hidden = true;
 
         const suggestBtn = document.getElementById('suggestProductsBtn');
         if (suggestBtn) suggestBtn.disabled = true;
 
         let foundCount = 0;
+        let activeMode = mode;
         try {
             const response = await fetch('/api/suggest-products', {
                 method: 'POST',
@@ -581,11 +622,13 @@
                     let event;
                     try { event = JSON.parse(line); } catch (e) { continue; }
                     const phase = event.phase;
-                    if (phase === 'starting' || phase === 'planning') {
+                    if (event.mode) activeMode = event.mode;
+                    if (phase === 'route' || phase === 'starting' || phase === 'planning') {
                         removeRailSpinnerLine('suggest-planning');
-                        const msg = event.message || 'Planning personalized picks…';
+                        const msg = event.message || planningMsg;
                         appendRailSpinnerLine(msg, 'suggest-planning');
-                        setApiState('loading', 'Planning picks…');
+                        ensureSuggestSectionHeader(activeMode);
+                        setApiState('loading', 'Planning…');
                     } else if (phase === 'error') {
                         removeRailSpinnerLine('suggest-planning');
                         const row = document.createElement('div');
@@ -616,7 +659,13 @@
                         if (foundCount) {
                             setApiState('live', foundCount + ' picks');
                             validationMsg.hidden = false;
-                            validationMsg.textContent = 'Pick a search match or personalized pick, then analyze.';
+                            if (activeMode === 'profile_only') {
+                                validationMsg.textContent = 'Pick a suggested product, or search one to analyze.';
+                            } else if (activeMode === 'search_only') {
+                                validationMsg.textContent = 'Pick a search match or similar product, then Analyze.';
+                            } else {
+                                validationMsg.textContent = 'Pick any verified product, then Analyze for your personalized report.';
+                            }
                         } else if (!options.quiet) {
                             setApiState('empty', 'No picks');
                         }
@@ -989,7 +1038,14 @@
             list.innerHTML = `<div class="nf-result nf-result-status">Search failed. Open Food Facts is busy — try again in a moment.</div>`;
             setApiState('error', 'Unreachable');
         }
-        await runPersonalizedSuggestions({ append: true, quiet: true });
+        const suggestMode = deriveSuggestMode();
+        if (suggestMode === 'search_only' || suggestMode === 'full') {
+            await runPersonalizedSuggestions({
+                mode: suggestMode,
+                append: true,
+                quiet: true,
+            });
+        }
     });
 
     productName.addEventListener('keydown', (e) => {
@@ -1319,10 +1375,8 @@
                     return;
                 }
                 applyExtractedProfile(data.profile);
-                setIntakeStatus('Profile filled — finding Open Food Facts picks for you…');
-                await runPersonalizedSuggestions({ append: false, quiet: true });
-                setIntakeStatus('Profile filled — review below and pick a product in the rail.');
-                setApiState('live', 'Ready');
+                setIntakeStatus('Profile filled — use Suggest products for me, or search a product (both together gives the richest picks).');
+                setApiState('ready', 'Ready');
             } catch (e) {
                 setIntakeStatus('Network error while filling profile.', true);
                 setApiState('error', 'Failed');
@@ -1334,7 +1388,8 @@
 
     if (suggestProductsBtn) {
         suggestProductsBtn.addEventListener('click', () => {
-            runPersonalizedSuggestions({ append: false });
+            const mode = deriveSuggestMode() || 'profile_only';
+            runPersonalizedSuggestions({ mode, append: false });
         });
     }
 

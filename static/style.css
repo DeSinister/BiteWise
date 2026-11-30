@@ -5211,6 +5211,14 @@ body.theme-scan .brand-text {
     margin-top: 0;
 }
 
+.nf-routes-hint {
+    line-height: 1.45;
+}
+
+.nf-routes-hint strong {
+    font-weight: 800;
+}
+
 .nf-intake {
     margin: 1.25rem 0 0.5rem;
     padding: 1rem 1rem 1.1rem;

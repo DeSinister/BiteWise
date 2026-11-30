@@ -41,6 +41,9 @@ from prompts import (
     validate_extracted_profile,
     validate_search_alternatives,
     validate_suggestion_queries,
+    infer_suggestion_mode,
+    filter_queries_for_mode,
+    normalize_suggestion_mode,
 )
 import usage_stats
 
@@ -435,41 +438,93 @@ def suggest_products():
     product_intent = (payload.get("product_intent") or "").strip()
     recent_search = (payload.get("recent_search") or "").strip()
     selected_product_name = (payload.get("selected_product_name") or "").strip()
+    mode = normalize_suggestion_mode(
+        (payload.get("mode") or "").strip()
+        or infer_suggestion_mode(
+            profile,
+            product_intent=product_intent,
+            recent_search=recent_search,
+            selected_product_name=selected_product_name,
+        )
+    )
 
     def ndjson_line(obj: dict) -> str:
         return json.dumps(obj, ensure_ascii=False) + "\n"
 
+    PLANNING_MSG = {
+        "profile_only": "Finding products that match your requirements…",
+        "search_only": "Finding similar products on Open Food Facts…",
+        "full": "Finding similar items and better fits for your goals…",
+    }
+
     def generate():
-        has_ctx = (
-            any(v for v in profile.values() if v)
-            or product_intent
-            or recent_search
-            or selected_product_name
+        inferred = infer_suggestion_mode(
+            profile,
+            product_intent=product_intent,
+            recent_search=recent_search,
+            selected_product_name=selected_product_name,
         )
-        if not has_ctx:
+        if not inferred:
             yield ndjson_line(
                 {
                     "phase": "error",
-                    "error": "Add a profile detail or search a product first.",
+                    "error": "Add requirements, or search a product, or both.",
                 }
             )
             yield ndjson_line({"phase": "done"})
             return
 
-        yield ndjson_line({"phase": "starting"})
-        yield ndjson_line({"phase": "planning", "message": "Finding picks for your profile…"})
+        if mode == "profile_only" and not (
+            any(v for v in profile.values() if v) or product_intent
+        ):
+            yield ndjson_line(
+                {
+                    "phase": "error",
+                    "error": "Add your requirements before asking for product ideas.",
+                }
+            )
+            yield ndjson_line({"phase": "done"})
+            return
+        if mode == "search_only" and not (recent_search or selected_product_name):
+            yield ndjson_line(
+                {
+                    "phase": "error",
+                    "error": "Search a product name first for similar picks.",
+                }
+            )
+            yield ndjson_line({"phase": "done"})
+            return
+
+        yield ndjson_line({"phase": "starting", "mode": mode})
+        yield ndjson_line(
+            {
+                "phase": "route",
+                "mode": mode,
+                "message": PLANNING_MSG.get(mode, PLANNING_MSG["full"]),
+            }
+        )
+        yield ndjson_line(
+            {
+                "phase": "planning",
+                "mode": mode,
+                "message": PLANNING_MSG.get(mode, PLANNING_MSG["full"]),
+            }
+        )
         try:
             raw = _claude_json(
                 SUGGEST_PRODUCTS_SYSTEM,
                 build_suggest_products_message(
                     profile,
+                    mode=mode,
                     product_intent=product_intent,
                     recent_search=recent_search,
                     selected_product_name=selected_product_name,
                 ),
                 max_tokens=1024,
             )
-            queries = validate_suggestion_queries(raw)
+            queries = filter_queries_for_mode(
+                validate_suggestion_queries(raw), mode
+            )
         except LLMProcessingError as exc:
             yield ndjson_line({"phase": "error", "error": str(exc)})
             yield ndjson_line({"phase": "done"})
@@ -510,7 +565,7 @@ def suggest_products():
                     yield ndjson_line({"phase": "miss", "query": query, "kind": kind})
             except Exception:
                 yield ndjson_line({"phase": "miss", "query": query, "kind": kind})
-        yield ndjson_line({"phase": "done"})
+        yield ndjson_line({"phase": "done", "mode": mode})
 
     return Response(
         stream_with_context(generate()),

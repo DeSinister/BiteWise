@@ -23,6 +23,7 @@ VALID_ACTIVITY = frozenset(
 )
 VALID_ECO_CONCERN = frozenset({"low", "moderate", "high"})
 VALID_SUGGESTION_KINDS = frozenset({"similar", "new_fit"})
+SUGGESTION_MODES = frozenset({"profile_only", "search_only", "full"})
 
 PROFILE_EXTRACT_SYSTEM = """
 You map a user's free-text description into BiteWise profile fields for a food
@@ -71,20 +72,33 @@ Schema:
 }
 
 Rules:
-- Propose 3 to 4 queries total.
-- If only a recent_search is provided (empty profile), lean on similar
-  alternatives to that product plus one or two category fits you can infer
-  from the name (e.g. oat milk → other oat milks).
-- If only a profile is provided (no search), propose new_fit products that
-  match allergies, diet, conditions, and eco prefs.
-- When both exist, about half should be "similar" (close to product_intent or
-  recent_search) and half "new_fit" (profile-aware surprises).
+- Propose 3 to 4 queries total unless the user message specifies a mode with
+  a lower count.
 - Each query must be a concrete packaged product name or brand+product likely
-  to exist in Open Food Facts (global grocery), not generic advice like
-  "eat more vegetables".
+  to exist in Open Food Facts (global grocery), not generic advice.
+- Follow the requested suggestion_mode in the user message exactly for counts
+  and kind mix.
 - "why" is one short sentence for the shopper (not medical advice).
 - Do not claim any product is safe for allergies; frame as "fits stated prefs".
 """.strip()
+
+MODE_HINTS = {
+    "profile_only": (
+        "profile_only: shopper has requirements but no product search. Propose "
+        "3–4 queries, ALL kind new_fit, matching allergies, diet, conditions, "
+        "eco prefs, and product_intent if present."
+    ),
+    "search_only": (
+        "search_only: shopper searched a product with no profile. Propose 2–4 "
+        "queries, ALL kind similar — variants, brands, and close alternatives "
+        "to recent_search on Open Food Facts."
+    ),
+    "full": (
+        "full: shopper has profile AND a search/selection. Propose 4 queries: "
+        "about half kind similar (close to recent_search/selected product) and "
+        "half kind new_fit (better matches for their stated goals)."
+    ),
+}
 
 SEARCH_REWRITE_SYSTEM = """
 The shopper searched Open Food Facts for a packaged product and got zero matches.
@@ -176,6 +190,50 @@ def validate_suggestion_queries(payload: Any, *, max_queries: int = 4) -> list[d
     return out
 
 
+def normalize_suggestion_mode(mode: Any) -> str:
+    m = str(mode or "full").strip().lower()
+    return m if m in SUGGESTION_MODES else "full"
+
+
+def infer_suggestion_mode(
+    profile: dict,
+    *,
+    product_intent: str = "",
+    recent_search: str = "",
+    selected_product_name: str = "",
+) -> str:
+    has_profile = any((v or "").strip() for v in (profile or {}).values()) or bool(
+        (product_intent or "").strip()
+    )
+    has_search = bool(
+        (recent_search or "").strip() or (selected_product_name or "").strip()
+    )
+    if has_profile and has_search:
+        return "full"
+    if has_search:
+        return "search_only"
+    if has_profile:
+        return "profile_only"
+    return ""
+
+
+def filter_queries_for_mode(queries: list[dict], mode: str) -> list[dict]:
+    mode = normalize_suggestion_mode(mode)
+    if not queries:
+        return []
+    if mode == "search_only":
+        similar = [q for q in queries if q.get("kind") == "similar"]
+        if similar:
+            return similar
+        return [{**q, "kind": "similar"} for q in queries]
+    if mode == "profile_only":
+        fits = [q for q in queries if q.get("kind") == "new_fit"]
+        if fits:
+            return fits
+        return [{**q, "kind": "new_fit"} for q in queries]
+    return queries
+
+
 def validate_search_alternatives(payload: Any, *, max_queries: int = 3) -> list[dict]:
     if not isinstance(payload, dict):
         raise ValueError("Search rewrite payload must be a JSON object")
@@ -233,19 +291,26 @@ Return the JSON object now.
 def build_suggest_products_message(
     profile: dict,
     *,
+    mode: str = "full",
     product_intent: str = "",
     recent_search: str = "",
     selected_product_name: str = "",
 ) -> str:
+    mode = normalize_suggestion_mode(mode)
     ctx = {
+        "suggestion_mode": mode,
         "profile": profile,
         "product_intent": product_intent or None,
         "recent_search": recent_search or None,
         "selected_product_name": selected_product_name or None,
     }
     body = json.dumps(ctx, ensure_ascii=False, indent=2, default=str)
+    mode_rule = MODE_HINTS.get(mode, MODE_HINTS["full"])
     return f"""
 Suggest Open Food Facts search queries for this shopper.
+
+Mode instruction (must follow):
+{mode_rule}
 
 <shopper_context>
 {body}

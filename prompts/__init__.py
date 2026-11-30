@@ -16,6 +16,9 @@ from .intake import (
     validate_extracted_profile,
     validate_search_alternatives,
     validate_suggestion_queries,
+    infer_suggestion_mode,
+    filter_queries_for_mode,
+    normalize_suggestion_mode,
 )
 
 __all__ = [
@@ -32,4 +35,7 @@ __all__ = [
     "validate_extracted_profile",
     "validate_search_alternatives",
     "validate_suggestion_queries",
+    "infer_suggestion_mode",
+    "filter_queries_for_mode",
+    "normalize_suggestion_mode",
 ]
