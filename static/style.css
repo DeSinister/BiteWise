@@ -4847,6 +4847,7 @@ body.theme-scan .brand-text {
 .nf-row-status[hidden],
 .nf-cloud[hidden],
 .nf-analyze-progress[hidden],
+.nf-action-status[hidden],
 .nf-intake-status[hidden],
 .nf-cloud:empty {
     display: none !important;
@@ -5864,6 +5865,25 @@ body.theme-scan .brand-text {
 .nf-post-suggest-card:hover {
     transform: translateY(-2px);
     background: #fafafa;
+}
+
+.nf-cta-block {
+    margin-top: 0.85rem;
+    padding-top: 0.85rem;
+    border-top: 2px solid #111111;
+}
+
+.nf-action-status.nf-analyze-progress {
+    margin: 0 0 0.75rem;
+    padding: 0.7rem 0.85rem;
+    border: 2px solid #ca8a04;
+    background: #fffbeb;
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: #1a1a1a;
 }
 
 .nf-analyze-progress {

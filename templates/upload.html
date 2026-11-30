@@ -81,7 +81,7 @@
 
             <section class="nf-intake" aria-labelledby="nf-intake-heading">
                 <p class="nf-label" id="nf-intake-heading">Your needs <span class="nf-hint nf-intake-optional">optional</span></p>
-                <p class="nf-hint nf-routes-hint">Type or dictate diet, allergies, meds, activity, eco prefs, and what you’re shopping for. With only a description, <strong>Analyze</strong> finds products in the rail — pick one and press <strong>Analyze</strong> again for scores.</p>
+                <p class="nf-hint nf-routes-hint">Type or dictate diet, allergies, meds, activity, eco prefs, and what you’re shopping for. With only a description, the button reads <strong>Find food products</strong> — after you pick from the rail it becomes <strong>Analyze</strong>.</p>
                 <div class="nf-intake-compose" id="profileIntakeCompose">
                     <textarea class="nf-input nf-intake-text" id="profileIntakeText" name="profile_narrative" rows="4" placeholder="Allergies: peanuts and tree nuts · Vegan · Moderately active · Care about low packaging…" aria-describedby="profileIntakeLive" data-placeholder-rotate>{{ profile_narrative or '' }}</textarea>
                     <button type="button" class="nf-intake-mic" id="dictateProfileBtn" hidden aria-label="Start voice input" title="Dictate">
@@ -94,11 +94,13 @@
         </div>
 
         <p class="nf-validation" id="formValidationMsg" hidden role="alert"></p>
-        <button type="submit" class="nf-cta" id="analyzeBtn">Analyze</button>
-        <p class="nf-analyze-progress" id="analyzeProgress" hidden role="status" aria-live="polite">
-            <span class="nf-inline-spin" aria-hidden="true"></span>
-            <span id="analyzeProgressText"></span>
-        </p>
+        <div class="nf-cta-block">
+            <p class="nf-action-status nf-analyze-progress" id="analyzeProgress" hidden role="status" aria-live="polite">
+                <span class="nf-inline-spin" aria-hidden="true"></span>
+                <span id="analyzeProgressText"></span>
+            </p>
+            <button type="submit" class="nf-cta" id="analyzeBtn">Analyze</button>
+        </div>
     </form>
 
     <aside class="nf-rail" aria-label="Live product lookup">
@@ -367,6 +369,7 @@
                 : 'Ready for analysis';
         }
         setApiState('ready', 'Ready');
+        updatePrimaryCtaLabel();
     }
 
     function hideBanner() {
@@ -376,6 +379,7 @@
         lastProductImage = '';
         showRailEmpty('No product yet', 'Matches and pack shots show up here.');
         setApiState('idle', 'Idle');
+        updatePrimaryCtaLabel();
     }
 
     function stopCamera() {
@@ -705,13 +709,58 @@
         return false;
     }
 
+    function showActionProgress(text) {
+        const ap = document.getElementById('analyzeProgress');
+        const apt = document.getElementById('analyzeProgressText');
+        if (ap) {
+            ap.hidden = false;
+            ap.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+        if (apt) apt.textContent = text;
+        if (apiStatusText) apiStatusText.textContent = text.length > 42 ? text.slice(0, 42) + '…' : text;
+        if (apiStatusSpin) apiStatusSpin.hidden = false;
+        setApiState('loading', 'Working…');
+    }
+
+    function hideActionProgress() {
+        const ap = document.getElementById('analyzeProgress');
+        if (ap) ap.hidden = true;
+    }
+
+    function updatePrimaryCtaLabel() {
+        const btn = document.getElementById('analyzeBtn');
+        if (!btn || btn.dataset.busy === '1') return;
+        btn.disabled = false;
+        if (!hasProduct() && userHasDescribedNeeds()) {
+            btn.textContent = 'Find food products';
+        } else {
+            btn.textContent = 'Analyze';
+        }
+    }
+
+    function setPrimaryCtaBusy(label) {
+        const btn = document.getElementById('analyzeBtn');
+        if (!btn) return;
+        btn.dataset.busy = '1';
+        btn.disabled = true;
+        btn.textContent = label;
+    }
+
+    function clearPrimaryCtaBusy() {
+        const btn = document.getElementById('analyzeBtn');
+        if (!btn) return;
+        delete btn.dataset.busy;
+        updatePrimaryCtaLabel();
+    }
+
     function profileNarrativeText() {
         const intake = document.getElementById('profileIntakeText');
         return intake ? intake.value.trim() : '';
     }
 
     function userHasDescribedNeeds() {
-        return !!profileNarrativeText() || !!(productIntentInput && productIntentInput.value.trim());
+        const intentEl = document.getElementById('product_intent');
+        return !!profileNarrativeText() || !!(intentEl && intentEl.value.trim());
     }
 
     function needsMessageForMissingProduct() {
@@ -735,11 +784,7 @@
         if (railEmpty) railEmpty.hidden = true;
         if (railTitle) railTitle.textContent = 'Products for you';
         appendRailSpinnerLine('Finding products that match your description…', 'find-plan');
-        setApiState('loading', 'Finding…');
-        const analyzeProgress = document.getElementById('analyzeProgress');
-        const analyzeProgressText = document.getElementById('analyzeProgressText');
-        if (analyzeProgress) analyzeProgress.hidden = false;
-        if (analyzeProgressText) analyzeProgressText.textContent = 'Matching your description to Open Food Facts…';
+        showActionProgress('Matching your description to Open Food Facts…');
         setIntakeStatus('');
         try {
             const response = await fetch('/api/suggest-products', {
@@ -767,6 +812,7 @@
                     try { event = JSON.parse(line); } catch (err) { continue; }
                     if (event.phase === 'fetching') {
                         removeRailSpinnerLine('find-plan');
+                        showActionProgress('Trying to fetch “' + event.query + '” on Open Food Facts…');
                         appendRailSpinnerLine('Trying to fetch ' + event.query + ' on Open Food Facts…', 'fetch-' + event.query);
                     } else if (event.phase === 'found' && event.product) {
                         removeRailSpinnerLine('fetch-' + event.query);
@@ -785,6 +831,7 @@
                             if (productName) productName.value = pname;
                             validationMsg.hidden = false;
                             validationMsg.textContent = 'Product selected — press Analyze for your personalized report.';
+                            updatePrimaryCtaLabel();
                         });
                         resultsList.appendChild(btn);
                         setApiState('live', 'Picks ready');
@@ -798,38 +845,25 @@
             setIntakeStatus('Could not load product ideas.', true);
         } finally {
             removeRailSpinnerLine('find-plan');
-            if (analyzeProgress) analyzeProgress.hidden = true;
-            const analyzeBtn = document.getElementById('analyzeBtn');
-            if (analyzeBtn) {
-                analyzeBtn.disabled = false;
-                analyzeBtn.textContent = 'Analyze';
-            }
+            hideActionProgress();
+            clearPrimaryCtaBusy();
         }
     }
 
     uploadForm.addEventListener('submit', (e) => {
-        const analyzeProgress = document.getElementById('analyzeProgress');
-        if (analyzeProgress) analyzeProgress.hidden = true;
+        hideActionProgress();
 
         if (!hasProduct()) {
             e.preventDefault();
             validationMsg.hidden = false;
             if (userHasDescribedNeeds()) {
-                validationMsg.textContent = 'Finding products for your description — pick one in the rail, then Analyze again.';
-                const analyzeBtn = document.getElementById('analyzeBtn');
-                if (analyzeBtn) {
-                    analyzeBtn.disabled = true;
-                    analyzeBtn.textContent = 'Finding…';
-                }
+                validationMsg.textContent = 'Pick a product in the rail on the right, then press Analyze again.';
+                setPrimaryCtaBusy('Finding…');
                 runSuggestFromNarrative();
                 return;
             }
             validationMsg.textContent = needsMessageForMissingProduct();
-            const analyzeBtn = document.getElementById('analyzeBtn');
-            if (analyzeBtn) {
-                analyzeBtn.disabled = false;
-                analyzeBtn.textContent = 'Analyze';
-            }
+            clearPrimaryCtaBusy();
             return;
         }
         validationMsg.hidden = true;
@@ -839,18 +873,12 @@
             const fromBanner = !banner.hidden && bannerLabel ? bannerLabel.textContent.trim() : '';
             recentSearch.value = fromSearch || fromBanner;
         }
-        const analyzeProgressText = document.getElementById('analyzeProgressText');
-        if (analyzeProgress) analyzeProgress.hidden = false;
-        if (analyzeProgressText) {
-            analyzeProgressText.textContent = userHasDescribedNeeds()
+        showActionProgress(
+            userHasDescribedNeeds()
                 ? 'Fetching from Open Food Facts and building your personalized scores…'
-                : 'Fetching product from Open Food Facts and analyzing…';
-        }
-        const analyzeBtn = document.getElementById('analyzeBtn');
-        if (analyzeBtn) {
-            analyzeBtn.disabled = true;
-            analyzeBtn.textContent = 'Analyzing…';
-        }
+                : 'Fetching product from Open Food Facts and analyzing…'
+        );
+        setPrimaryCtaBusy('Analyzing…');
     });
 
     const profileIntakeText = document.getElementById('profileIntakeText');
@@ -877,7 +905,9 @@
     if (profileIntakeText) {
         profileIntakeText.placeholder = PLACEHOLDER_HINTS[0];
         setInterval(rotateIntakePlaceholder, 4500);
+        profileIntakeText.addEventListener('input', updatePrimaryCtaLabel);
     }
+    updatePrimaryCtaLabel();
 
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     let recognition = null;
@@ -984,13 +1014,8 @@
     }
 
     window.addEventListener('pageshow', function () {
-        const ap = document.getElementById('analyzeProgress');
-        if (ap) ap.hidden = true;
-        const btn = document.getElementById('analyzeBtn');
-        if (btn) {
-            btn.disabled = false;
-            btn.textContent = 'Analyze';
-        }
+        hideActionProgress();
+        clearPrimaryCtaBusy();
     });
 })();
 </script>

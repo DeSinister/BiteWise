@@ -108,6 +108,16 @@ D. CONDITIONS — conflict examples:
    - kidney disease + high K / P / protein load → "m"
    - gout + high-purine foods → "m"
 E. DIET STYLE (vegan, vegetarian, keto, halal, paleo, etc.): direct conflicts → "m".
+   Halal / kosher certification:
+   - Missing an Open Food Facts "en:halal" tag does NOT mean the product is haram.
+   - Plant-based or vegan products with no pork, alcohol, or non-halal meat in
+     ingredients (or tags like en:vegan / en:vegetarian) are often compatible with
+     a halal-seeking shopper; say so in plain language and note only that formal
+     halal certification is not listed on OFF when absent — severity "l", not "h"/"m".
+   - Reserve "m" or "h" for definite conflicts: pork, lard, gelatin from
+     non-halal sources, alcohol, or other clearly haram animal ingredients.
+   - Do not drag health scores to Very Low / Low solely because halal certification
+     is absent when the product is clearly plant-based / vegan.
 F. DISLIKES / ECO PREFS: only when applicable → "l" or "m".
 G. Do not flag soy, milk, nuts, etc. unless present in the profile or clearly
    conflicting with diet/conditions.
@@ -142,6 +152,13 @@ Diet is "Vegan". Product contains milk powder.
 Example D — missing eco data:
 No ecoscore / CO₂ fields.
 → environment.reason states the gap and gives a cautious packaging/processing estimate.
+
+Example E — halal preference, vegan product:
+Profile narrative requests halal. Product is plant-based turkey roast with labels
+en:vegan, en:vegetarian; no pork or alcohol in available data; no en:halal tag.
+→ warnings at most {"lvl":"l","msg":"No halal certification on the OFF label — vegan
+plant-based; typically compatible, but confirm certification if you require it."}
+→ health score should not be Very Low solely for missing halal tag.
 """.strip()
 
 
