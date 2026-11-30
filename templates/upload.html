@@ -353,6 +353,11 @@
         resultsList.querySelectorAll('[data-spinner-key="' + key + '"]').forEach(el => el.remove());
     }
 
+    function clearRailFetchSpinners() {
+        if (!resultsList) return;
+        resultsList.querySelectorAll('[data-spinner-key^="fetch-"]').forEach(el => el.remove());
+    }
+
     function showRailEmpty(title, copy) {
         if (railTitle) railTitle.textContent = title;
         if (railEmpty) {
@@ -805,7 +810,8 @@
         if (railTitle) railTitle.textContent = 'Products for you';
         appendRailSpinnerLine('Finding products that match your description…', 'find-plan');
         showActionProgress('Matching your description to Open Food Facts…');
-        setIntakeStatus('');
+        setIntakeStatus('Searching Open Food Facts in the rail…', false);
+        validationMsg.hidden = true;
         try {
             const response = await fetch('/api/suggest-products', {
                 method: 'POST',
@@ -834,6 +840,8 @@
                         removeRailSpinnerLine('find-plan');
                         showActionProgress('Trying to fetch “' + event.query + '” on Open Food Facts…');
                         appendRailSpinnerLine('Trying to fetch ' + event.query + ' on Open Food Facts…', 'fetch-' + event.query);
+                    } else if (event.phase === 'miss' && event.query) {
+                        removeRailSpinnerLine('fetch-' + event.query);
                     } else if (event.phase === 'found' && event.product) {
                         removeRailSpinnerLine('fetch-' + event.query);
                         const p = event.product;
@@ -855,6 +863,10 @@
                         });
                         resultsList.appendChild(btn);
                         setApiState('live', 'Picks ready');
+                    } else if (event.phase === 'done') {
+                        clearRailFetchSpinners();
+                        removeRailSpinnerLine('find-plan');
+                        setIntakeStatus('Pick a product in the rail, then Analyze.', false);
                     } else if (event.phase === 'error') {
                         setIntakeStatus(event.error || 'Could not suggest products.', true);
                     }
@@ -864,6 +876,7 @@
             setApiState('error', 'Failed');
             setIntakeStatus('Could not load product ideas.', true);
         } finally {
+            clearRailFetchSpinners();
             removeRailSpinnerLine('find-plan');
             hideActionProgress();
             clearPrimaryCtaBusy();
@@ -875,13 +888,13 @@
 
         if (!hasProduct()) {
             e.preventDefault();
-            validationMsg.hidden = false;
             if (userHasDescribedNeeds()) {
-                validationMsg.textContent = 'Pick a product in the rail on the right, then press Analyze again.';
+                validationMsg.hidden = true;
                 setPrimaryCtaBusy('Finding…');
                 runSuggestFromNarrative();
                 return;
             }
+            validationMsg.hidden = false;
             validationMsg.textContent = needsMessageForMissingProduct();
             clearPrimaryCtaBusy();
             return;

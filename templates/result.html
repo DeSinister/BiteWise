@@ -22,10 +22,19 @@ Not available
 {%- if blob -%}
 {%- for item in blob.split(';') -%}
 {%- if item -%}
-{%- set lvl = item[0].lower() -%}
+{%- set raw = item.strip() -%}
+{%- set lvl = 'm' -%}
+{%- set msg = raw -%}
+{%- if raw|length > 1 and raw[0]|lower in 'lmh' -%}
+{%- set lvl = raw[0]|lower -%}
+{%- set msg = raw[1:]|trim -%}
+{%- elif raw|length > 2 and raw[0]|lower in 'lmh' and raw[1]|lower in 'lmh' -%}
+{%- set lvl = raw[0]|lower -%}
+{%- set msg = raw[2:]|trim -%}
+{%- endif -%}
 <div class="nf-insight {% if lvl == 'l' %}is-ok{% elif lvl == 'm' %}is-mid{% else %}is-warn{% endif %}">
     <span class="nf-insight-mark" aria-hidden="true">{% if lvl == 'l' %}OK{% elif lvl == 'm' %}NOTE{% else %}ALERT{% endif %}</span>
-    <p>{{ item[1:] }}</p>
+    <p>{{ msg }}</p>
 </div>
 {%- endif -%}
 {%- endfor -%}
@@ -327,9 +336,10 @@ Not available
         const btn = document.createElement('button');
         btn.type = 'submit';
         btn.className = 'nf-post-suggest-card';
+        const brandLine = brand ? '<span class="nf-suggest-brand">' + brand + '</span>' : '';
+        const whyLine = why ? '<span class="nf-hint">' + why + '</span>' : '';
         btn.innerHTML = (img ? '<img src="' + img + '" alt="" loading="lazy">' : '<div class="nf-result-ph" aria-hidden="true"></div>') +
-            '<div><strong>' + pname + '</strong><span>' + brand + '</span>' +
-            (why ? '<span class="nf-hint">' + why + '</span>' : '') +
+            '<div><strong>' + pname + '</strong>' + brandLine + whyLine +
             '<span class="nf-result-src">Open Food Facts verified · tap for full analysis</span></div>';
         form.addEventListener('submit', function () {
             appendSpinner('Analyzing ' + pname + ' with your profile…', 'reanalyze');

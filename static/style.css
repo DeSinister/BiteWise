@@ -5862,6 +5862,26 @@ body.theme-scan .brand-text {
     transition: transform 0.15s ease;
 }
 
+.nf-post-suggest-card > div,
+.nf-result > div:last-child {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
+}
+
+.nf-post-suggest-card strong,
+.nf-result strong {
+    display: block;
+}
+
+.nf-post-suggest-card .nf-hint,
+.nf-result .nf-hint {
+    display: block;
+    margin-top: 0.1rem;
+    line-height: 1.35;
+}
+
 .nf-post-suggest-card:hover {
     transform: translateY(-2px);
     background: #fafafa;
@@ -6343,6 +6363,7 @@ body.theme-scan .brand-text {
     flex-direction: column;
     gap: 0;
     margin-top: 0.35rem;
+    overflow: visible;
 }
 
 .nf-insight {
@@ -6363,11 +6384,9 @@ body.theme-scan .brand-text {
 @keyframes nf-insight-in {
     from {
         opacity: 0;
-        transform: translateX(-8px);
     }
     to {
         opacity: 1;
-        transform: none;
     }
 }
 
@@ -6406,9 +6425,9 @@ body.theme-scan .brand-text {
 
 .nf-insight.is-warn {
     background: #fff5f5;
-    margin: 0 -0.55rem;
-    padding-left: 0.55rem;
-    padding-right: 0.55rem;
+    margin: 0;
+    padding-left: 0.15rem;
+    padding-right: 0.15rem;
     border-left: 4px solid #b91c1c;
 }
 
