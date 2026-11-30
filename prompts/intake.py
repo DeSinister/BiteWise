@@ -80,6 +80,8 @@ Rules:
   and kind mix.
 - "why" is one short sentence for the shopper (not medical advice).
 - Do not claim any product is safe for allergies; frame as "fits stated prefs".
+- Never suggest the product listed as excluded_analyzed_product (same barcode
+  or same core name); pick alternatives only.
 """.strip()
 
 MODE_HINTS = {
@@ -295,6 +297,8 @@ def build_suggest_products_message(
     product_intent: str = "",
     recent_search: str = "",
     selected_product_name: str = "",
+    exclude_barcode: str = "",
+    exclude_name: str = "",
 ) -> str:
     mode = normalize_suggestion_mode(mode)
     ctx = {
@@ -303,6 +307,10 @@ def build_suggest_products_message(
         "product_intent": product_intent or None,
         "recent_search": recent_search or None,
         "selected_product_name": selected_product_name or None,
+        "excluded_analyzed_product": {
+            "barcode": exclude_barcode or None,
+            "name": exclude_name or None,
+        },
     }
     body = json.dumps(ctx, ensure_ascii=False, indent=2, default=str)
     mode_rule = MODE_HINTS.get(mode, MODE_HINTS["full"])

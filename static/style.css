@@ -5864,6 +5864,28 @@ body.theme-scan .brand-text {
     background: #fafafa;
 }
 
+.nf-analyze-progress {
+    margin: 0.65rem 0 0;
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    font-size: 0.88rem;
+    font-weight: 700;
+}
+
+.nf-post-suggest-form {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.nf-post-suggest-card {
+    width: 100%;
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+}
+
 .nf-post-suggest-card img {
     width: 56px;
     height: 56px;

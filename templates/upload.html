@@ -91,6 +91,7 @@
                 <p class="nf-intake-live" id="profileIntakeLive" hidden role="status" aria-live="polite"></p>
                 <div class="nf-intake-actions">
                     <button type="button" class="nf-secondary" id="fillProfileBtn">Fill my profile</button>
+                    <button type="button" class="nf-secondary" id="findProductsBtn">Find products for my profile</button>
                 </div>
                 <p class="nf-intake-status" id="profileIntakeStatus" hidden role="status"></p>
             </section>
@@ -221,6 +222,10 @@
         </div>
 
         <p class="nf-validation" id="formValidationMsg" hidden role="alert"></p>
+        <p class="nf-analyze-progress nf-spinner-line" id="analyzeProgress" hidden role="status">
+            <span class="nf-inline-spin" aria-hidden="true"></span>
+            <span id="analyzeProgressText">Analyzing…</span>
+        </p>
 
         <button type="submit" class="nf-cta" id="analyzeBtn">Analyze</button>
     </form>
@@ -829,20 +834,51 @@
         return false;
     }
 
+    function collectProfilePayload() {
+        const ids = [
+            'activity_level', 'dietary_style', 'clinical_conditions', 'medications',
+            'allergies', 'intolerances', 'dislikes', 'environmental_pref', 'eco_score_concern_level',
+        ];
+        const profile = {};
+        ids.forEach(id => {
+            const el = document.getElementById(id);
+            profile[id] = el ? (el.value || '').trim() : '';
+        });
+        return profile;
+    }
+
+    function profileFormHasData() {
+        const p = collectProfilePayload();
+        return Object.values(p).some(v => v) || (productIntentInput && productIntentInput.value.trim());
+    }
+
     uploadForm.addEventListener('submit', (e) => {
         if (!hasProduct()) {
             e.preventDefault();
             validationMsg.hidden = false;
-            if (activeMethod === 'search') validationMsg.textContent = 'Search and select a product match first.';
-            else if (activeMethod === 'barcode') validationMsg.textContent = 'Enter a barcode number first.';
-            else if (activeMethod === 'camera') validationMsg.textContent = 'Capture a barcode photo first.';
-            else validationMsg.textContent = 'Upload a barcode photo first.';
+            const base = profileFormHasData()
+                ? 'Your profile is saved — pick a product first (Search, Barcode, Upload, or Camera), then Analyze. Or use Find products for my profile.'
+                : '';
+            if (activeMethod === 'search') validationMsg.textContent = base || 'Search and select a product match first.';
+            else if (activeMethod === 'barcode') validationMsg.textContent = base || 'Enter a barcode number first.';
+            else if (activeMethod === 'camera') validationMsg.textContent = base || 'Capture a barcode photo first.';
+            else validationMsg.textContent = base || 'Upload a barcode photo first.';
             return;
         }
         validationMsg.hidden = true;
         const recentSearch = document.getElementById('recent_search');
-        if (recentSearch && productName) {
-            recentSearch.value = productName.value.trim();
+        if (recentSearch) {
+            const fromSearch = productName ? productName.value.trim() : '';
+            const fromBanner = !banner.hidden && bannerLabel ? bannerLabel.textContent.trim() : '';
+            recentSearch.value = fromSearch || fromBanner;
+        }
+        const analyzeProgress = document.getElementById('analyzeProgress');
+        const analyzeProgressText = document.getElementById('analyzeProgressText');
+        if (analyzeProgress) analyzeProgress.hidden = false;
+        if (analyzeProgressText) {
+            analyzeProgressText.textContent = profileFormHasData()
+                ? 'Fetching from Open Food Facts and building your personalized scores…'
+                : 'Fetching product from Open Food Facts and analyzing…';
         }
         const analyzeBtn = document.getElementById('analyzeBtn');
         if (analyzeBtn) {
@@ -951,6 +987,7 @@
     const profileIntakeCompose = document.getElementById('profileIntakeCompose');
     const profileIntakeLive = document.getElementById('profileIntakeLive');
     const fillProfileBtn = document.getElementById('fillProfileBtn');
+    const findProductsBtn = document.getElementById('findProductsBtn');
     const dictateProfileBtn = document.getElementById('dictateProfileBtn');
     const profileIntakeStatus = document.getElementById('profileIntakeStatus');
     const productIntentInput = document.getElementById('product_intent');
@@ -1140,13 +1177,85 @@
                     return;
                 }
                 applyExtractedProfile(data.profile);
-                setIntakeStatus('Profile filled — find a product and Analyze; suggestions appear after your report.');
+                setIntakeStatus('Profile filled — use Find products for my profile or Search, pick one, then Analyze.');
                 setApiState('ready', 'Ready');
             } catch (e) {
                 setIntakeStatus('Network error while filling profile.', true);
                 setApiState('error', 'Failed');
             } finally {
                 fillProfileBtn.disabled = false;
+            }
+        });
+    }
+
+    if (findProductsBtn) {
+        findProductsBtn.addEventListener('click', async () => {
+            if (!profileFormHasData()) {
+                setIntakeStatus('Fill your profile first (type/dictate or chips below).', true);
+                return;
+            }
+            const profile = collectProfilePayload();
+            resultsList.innerHTML = '';
+            resultsContainer.hidden = false;
+            if (railEmpty) railEmpty.hidden = true;
+            if (railTitle) railTitle.textContent = 'Products for you';
+            appendRailSpinnerLine('Finding products that match your requirements…', 'find-plan');
+            setApiState('loading', 'Finding…');
+            try {
+                const response = await fetch('/api/suggest-products', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        mode: 'profile_only',
+                        profile,
+                        product_intent: productIntentInput ? productIntentInput.value.trim() : '',
+                    }),
+                });
+                if (!response.ok) throw new Error('fail');
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+                while (true) {
+                    const { value, done } = await reader.read();
+                    if (done) break;
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split('\n');
+                    buffer = lines.pop() || '';
+                    for (const line of lines) {
+                        if (!line.trim()) continue;
+                        let event;
+                        try { event = JSON.parse(line); } catch (err) { continue; }
+                        if (event.phase === 'fetching') {
+                            removeRailSpinnerLine('find-plan');
+                            appendRailSpinnerLine('Trying to fetch ' + event.query + ' on Open Food Facts…', 'fetch-' + event.query);
+                        } else if (event.phase === 'found' && event.product) {
+                            removeRailSpinnerLine('fetch-' + event.query);
+                            const p = event.product;
+                            const btn = document.createElement('button');
+                            btn.type = 'button';
+                            btn.className = 'nf-result';
+                            const pname = p.product_name || 'Product';
+                            const img = p.image_front_small_url || '';
+                            btn.innerHTML = (img ? `<img src="${img}" alt="">` : '<div class="nf-result-ph"></div>') +
+                                `<div><strong>${pname}</strong><span>${p.brands || ''}</span><span class="nf-hint">${event.why || ''}</span></div>`;
+                            btn.addEventListener('click', () => {
+                                selectedBarcode.value = p.code || '';
+                                switchMethod('search');
+                                setBanner(pname, p.brands || '', img);
+                                if (productName) productName.value = pname;
+                                validationMsg.hidden = false;
+                                validationMsg.textContent = 'Product selected — press Analyze for your personalized report.';
+                            });
+                            resultsList.appendChild(btn);
+                            setApiState('live', 'Picks ready');
+                        }
+                    }
+                }
+            } catch (err) {
+                setApiState('error', 'Failed');
+                setIntakeStatus('Could not load product ideas.', true);
+            } finally {
+                removeRailSpinnerLine('find-plan');
             }
         });
     }

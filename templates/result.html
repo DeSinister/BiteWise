@@ -277,8 +277,23 @@ Not available
         statusEl.querySelectorAll('[data-spinner-key="' + key + '"]').forEach(el => el.remove());
     }
 
+    function normKey(name) {
+        return (name || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+    }
+
+    function isExcludedProduct(product) {
+        if (String(product.code) === String(ctx.barcode)) return true;
+        const pn = normKey(product.product_name);
+        const ref = normKey(ctx.selected_product_name);
+        const rs = normKey(ctx.recent_search);
+        if (pn && ref && pn === ref) return true;
+        if (pn && rs && pn === rs) return true;
+        if (pn && rs && rs.length >= 5 && pn.indexOf(rs) === 0 && pn.length - rs.length < 8) return true;
+        return false;
+    }
+
     function appendCard(product, kind, why) {
-        if (String(product.code) === String(ctx.barcode)) return;
+        if (isExcludedProduct(product)) return;
         const list = kind === 'new_fit' ? fitsEl : similarEl;
         if (!list) return;
         if (kind === 'new_fit' && fitsLabel) fitsLabel.hidden = false;
@@ -286,21 +301,49 @@ Not available
         const pname = product.product_name || 'Unnamed product';
         const brand = product.brands || '';
         const img = product.image_front_small_url || '';
-        const card = document.createElement('a');
-        card.className = 'nf-post-suggest-card';
-        card.href = ctx.upload_url + '#scan-form';
-        card.innerHTML = (img ? '<img src="' + img + '" alt="" loading="lazy">' : '<div class="nf-result-ph" aria-hidden="true"></div>') +
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = ctx.upload_url;
+        form.className = 'nf-post-suggest-form';
+        Object.keys(ctx.profile || {}).forEach(function (key) {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = key;
+            input.value = ctx.profile[key] || '';
+            form.appendChild(input);
+        });
+        [['product_intent', ctx.product_intent], ['recent_search', ctx.recent_search || ctx.selected_product_name]].forEach(function (pair) {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = pair[0];
+            input.value = pair[1] || '';
+            form.appendChild(input);
+        });
+        const bc = document.createElement('input');
+        bc.type = 'hidden';
+        bc.name = 'selected_barcode';
+        bc.value = product.code || '';
+        form.appendChild(bc);
+        const btn = document.createElement('button');
+        btn.type = 'submit';
+        btn.className = 'nf-post-suggest-card';
+        btn.innerHTML = (img ? '<img src="' + img + '" alt="" loading="lazy">' : '<div class="nf-result-ph" aria-hidden="true"></div>') +
             '<div><strong>' + pname + '</strong><span>' + brand + '</span>' +
             (why ? '<span class="nf-hint">' + why + '</span>' : '') +
-            '<span class="nf-result-src">OFF verified · analyze next</span></div>';
-        list.appendChild(card);
+            '<span class="nf-result-src">OFF verified · tap for full analysis</span></div>';
+        form.addEventListener('submit', function () {
+            appendSpinner('Analyzing ' + pname + ' with your profile…', 'reanalyze');
+        });
+        form.appendChild(btn);
+        list.appendChild(form);
     }
 
     const mode = ctx.mode || 'search_only';
     if (introEl) {
-        introEl.textContent = mode === 'full'
-            ? 'After your scores — similar items to what you searched, plus picks that match your requirements (verified on Open Food Facts).'
-            : 'After your scores — similar packaged foods on Open Food Facts you might compare next.';
+        const hasProfile = ctx.profile && Object.keys(ctx.profile).some(function (k) { return (ctx.profile[k] || '').trim(); });
+        introEl.textContent = mode === 'full' && hasProfile
+            ? 'Tap a product for the same personalized report — similar options and picks that match your requirements (not the item you just analyzed).'
+            : 'Tap a product for the same style of analysis — similar foods on Open Food Facts (not the one you just analyzed).';
     }
 
     appendSpinner(mode === 'full' ? 'Finding similar items and better goal matches…' : 'Finding similar products…', 'plan');
@@ -314,6 +357,8 @@ Not available
             product_intent: ctx.product_intent,
             recent_search: ctx.recent_search || ctx.selected_product_name,
             selected_product_name: ctx.selected_product_name,
+            exclude_barcode: ctx.barcode,
+            exclude_name: ctx.selected_product_name,
         }),
     }).then(function (response) {
         if (!response.ok || !response.body) throw new Error('bad response');

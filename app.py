@@ -330,6 +330,38 @@ def _slim_off_products(products: list) -> list:
     return [_slim_off_product(p) for p in (products or [])]
 
 
+def _normalize_product_key(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "", (name or "").lower())
+
+
+def _should_skip_suggestion_product(
+    product: dict,
+    *,
+    exclude_barcode: str = "",
+    exclude_name: str = "",
+    recent_search: str = "",
+) -> bool:
+    code = str(product.get("code") or "").strip()
+    if exclude_barcode and code and code == str(exclude_barcode).strip():
+        return True
+    pname = (product.get("product_name") or "").strip()
+    pn_key = _normalize_product_key(pname)
+    if not pn_key:
+        return False
+    for ref in (exclude_name, recent_search):
+        ref = (ref or "").strip()
+        if not ref:
+            continue
+        ref_key = _normalize_product_key(ref)
+        if not ref_key:
+            continue
+        if pn_key == ref_key:
+            return True
+        if len(ref_key) >= 5 and ref_key in pn_key and len(pn_key) - len(ref_key) < 8:
+            return True
+    return False
+
+
 def _heuristic_search_alternatives(query: str) -> list[dict]:
     """Fallback rewrites when Claude is unavailable."""
     q = (query or "").strip()
@@ -438,6 +470,8 @@ def suggest_products():
     product_intent = (payload.get("product_intent") or "").strip()
     recent_search = (payload.get("recent_search") or "").strip()
     selected_product_name = (payload.get("selected_product_name") or "").strip()
+    exclude_barcode = (payload.get("exclude_barcode") or "").strip()
+    exclude_name = (payload.get("exclude_name") or selected_product_name).strip()
     mode = normalize_suggestion_mode(
         (payload.get("mode") or "").strip()
         or infer_suggestion_mode(
@@ -519,6 +553,8 @@ def suggest_products():
                     product_intent=product_intent,
                     recent_search=recent_search,
                     selected_product_name=selected_product_name,
+                    exclude_barcode=exclude_barcode,
+                    exclude_name=exclude_name,
                 ),
                 max_tokens=1024,
             )
@@ -550,17 +586,31 @@ def suggest_products():
                 result = search_open_food_facts(query, page_size=3)
                 products = result.get("products") or []
                 if products:
-                    product = products[0]
-                    slim = _slim_off_product(product)
-                    yield ndjson_line(
-                        {
-                            "phase": "found",
-                            "query": query,
-                            "kind": kind,
-                            "why": why,
-                            "product": slim,
-                        }
-                    )
+                    chosen = None
+                    for candidate in products:
+                        if not _should_skip_suggestion_product(
+                            candidate,
+                            exclude_barcode=exclude_barcode,
+                            exclude_name=exclude_name,
+                            recent_search=recent_search,
+                        ):
+                            chosen = candidate
+                            break
+                    if chosen:
+                        slim = _slim_off_product(chosen)
+                        yield ndjson_line(
+                            {
+                                "phase": "found",
+                                "query": query,
+                                "kind": kind,
+                                "why": why,
+                                "product": slim,
+                            }
+                        )
+                    else:
+                        yield ndjson_line(
+                            {"phase": "miss", "query": query, "kind": kind}
+                        )
                 else:
                     yield ndjson_line({"phase": "miss", "query": query, "kind": kind})
             except Exception:
@@ -794,12 +844,11 @@ def post_analyze_suggest_mode(
     recent_search: str = "",
     product_intent: str = "",
 ) -> str:
-    """After analyze: full when profile + search; else similar-only picks."""
+    """After analyze: profile → similar + goal fits; else search-only similars."""
     has_profile = any((v or "").strip() for v in (profile or {}).values()) or bool(
         (product_intent or "").strip()
     )
-    recent = (recent_search or "").strip()
-    if has_profile and recent:
+    if has_profile:
         return "full"
     return "search_only"
 
@@ -853,7 +902,11 @@ def upload():
         barcode_input = request.form.get('manual-barcode', '').strip() or request.form.get("selected_barcode").strip()
 
         if not file and not barcode_input:
-            return render_template('upload.html', error='Please upload a photo or enter a barcode.')
+            return render_template(
+                'upload.html',
+                error='Pick a product first (Search, Barcode, Upload, or Camera), then Analyze. '
+                'If you only filled your profile, use Find products for my profile to choose one.',
+            )
 
         if file:
             try:
