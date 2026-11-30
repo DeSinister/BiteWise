@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$(dirname "$0")/.."
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
 
-if [[ -f .env ]]; then
+if [[ -f "$ROOT/.env" ]]; then
   set -a
   # shellcheck disable=SC1091
-  source ./.env
+  source "$ROOT/.env"
   set +a
+  echo "run-dev: sourced $ROOT/.env" >&2
+else
+  echo "run-dev: no $ROOT/.env — create one from .env.example" >&2
 fi
 
-exec python3 app.py "$@"
+export PYTHONUNBUFFERED=1
+exec python3 -u "$ROOT/app.py" "$@"

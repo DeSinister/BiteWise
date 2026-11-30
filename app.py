@@ -1,8 +1,27 @@
 import os
+from pathlib import Path
 
-from dotenv import load_dotenv
+from dotenv import load_dotenv, find_dotenv
 
-load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
+_APP_ROOT = Path(__file__).resolve().parent
+_ENV_FILE = _APP_ROOT / ".env"
+
+
+def _bootstrap_dotenv() -> Path | None:
+    """Load repo .env first (overrides empty shell vars), then optional cwd .env."""
+    loaded_path: Path | None = None
+    if _ENV_FILE.is_file():
+        load_dotenv(_ENV_FILE, override=True)
+        loaded_path = _ENV_FILE
+    extra = find_dotenv(usecwd=True)
+    if extra:
+        load_dotenv(extra, override=True)
+        if loaded_path is None:
+            loaded_path = Path(extra)
+    return loaded_path
+
+
+_DOTENV_PATH = _bootstrap_dotenv()
 
 from flask import (
     Flask,
@@ -93,10 +112,22 @@ def _usage_visitor_cookie(response):
     usage_stats.record_visitor(USAGE_STATS_PATH, visitor_id)
     return response
 
-# Check for API key
-api_key = os.environ.get('CLAUDE_API_KEY') or os.environ.get('ANTHROPIC_API_KEY')
+# Check for API key (from .env and/or process environment)
+api_key = (os.environ.get("CLAUDE_API_KEY") or os.environ.get("ANTHROPIC_API_KEY") or "").strip()
 if not api_key:
-    print("WARNING: No Claude API key found. Set CLAUDE_API_KEY or ANTHROPIC_API_KEY environment variable.")
+    env_hint = (
+        f"Expected {_ENV_FILE} (exists={_ENV_FILE.is_file()})."
+        if _ENV_FILE.is_file()
+        else f"No {_ENV_FILE}; copy .env.example and add keys, or run ./scripts/run-dev.sh."
+    )
+    if _DOTENV_PATH:
+        env_hint = f"Loaded dotenv from {_DOTENV_PATH} but CLAUDE_API_KEY / ANTHROPIC_API_KEY still empty. {env_hint}"
+    print(
+        "WARNING: No Claude API key found. "
+        "Set CLAUDE_API_KEY or ANTHROPIC_API_KEY in .env or the environment. "
+        + env_hint,
+        flush=True,
+    )
 client = anthropic.Anthropic(api_key=api_key) if api_key else None
 
 # Override with CLAUDE_MODEL if you pin a specific snapshot in production.
