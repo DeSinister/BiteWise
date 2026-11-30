@@ -80,7 +80,7 @@
 
             <section class="nf-intake" aria-labelledby="nf-intake-heading">
                 <p class="nf-label" id="nf-intake-heading">Tell us about you</p>
-                <p class="nf-hint">Type or dictate once — we&apos;ll fill allergies, diet, and health below. Name a snack or product if you have one in mind.</p>
+                <p class="nf-hint">Type or dictate once — we fill your profile and the rail shows Open Food Facts picks (similar + new fits) with a spinner for each step. Search a product name for the same personalized rail.</p>
                 <div class="nf-intake-compose" id="profileIntakeCompose">
                     <textarea class="nf-input nf-intake-text" id="profileIntakeText" rows="4" placeholder="I'm vegan, allergic to peanuts, on metformin, moderately active, and I care a lot about eco packaging. Looking for a high-protein oat milk." aria-describedby="profileIntakeLive"></textarea>
                     <button type="button" class="nf-intake-mic" id="dictateProfileBtn" hidden aria-label="Start voice input" title="Dictate">
@@ -90,7 +90,7 @@
                 <p class="nf-intake-live" id="profileIntakeLive" hidden role="status" aria-live="polite"></p>
                 <div class="nf-intake-actions">
                     <button type="button" class="nf-secondary" id="fillProfileBtn">Fill my profile</button>
-                    <button type="button" class="nf-secondary nf-intake-suggest" id="suggestProductsBtn">Suggest products</button>
+                    <button type="button" class="nf-secondary nf-intake-suggest" id="suggestProductsBtn">Refresh picks</button>
                 </div>
                 <p class="nf-intake-status" id="profileIntakeStatus" hidden role="status"></p>
             </section>
@@ -233,6 +233,7 @@
             </div>
             <p class="nf-api-status" id="apiStatus" data-state="idle">
                 <span class="nf-api-dot" aria-hidden="true"></span>
+                <span class="nf-api-spin" id="apiStatusSpin" hidden aria-hidden="true"><i class="fas fa-spinner fa-spin"></i></span>
                 <span id="apiStatusText">Idle</span>
             </p>
         </header>
@@ -424,17 +425,215 @@
     const resultsContainer = document.getElementById('productResultsContainer');
     const resultsList = document.getElementById('productResultsList');
     const rail = document.querySelector('.nf-rail');
+    const apiStatusSpin = document.getElementById('apiStatusSpin');
     let stream;
     let activeMethod = 'upload';
     let lastProductImage = '';
+    let suggestInFlight = false;
 
     function setApiState(state, text) {
         if (!apiStatus || !apiStatusText) return;
         apiStatus.dataset.state = state;
         apiStatusText.textContent = text;
+        if (apiStatusSpin) apiStatusSpin.hidden = state !== 'loading';
         if (searchApiPill) searchApiPill.dataset.state = state;
         if (uploadForm) uploadForm.classList.toggle('is-searching', state === 'loading');
         if (rail) rail.classList.toggle('is-live', state === 'loading' || state === 'live' || state === 'ready');
+    }
+
+    function appendRailSpinnerLine(text, key) {
+        if (!resultsList) return null;
+        const row = document.createElement('div');
+        row.className = 'nf-result-fetch-line nf-spinner-line';
+        if (key) row.dataset.spinnerKey = key;
+        row.innerHTML = '<span class="nf-inline-spin" aria-hidden="true"></span><span class="nf-spinner-text"></span>';
+        row.querySelector('.nf-spinner-text').textContent = text;
+        resultsList.appendChild(row);
+        return row;
+    }
+
+    function removeRailSpinnerLine(key) {
+        if (!resultsList || !key) return;
+        resultsList.querySelectorAll('[data-spinner-key="' + key + '"]').forEach(el => el.remove());
+    }
+
+    function ensureSuggestSectionHeader() {
+        if (!resultsList || document.getElementById('nfSuggestSectionHeader')) return;
+        const h = document.createElement('p');
+        h.className = 'nf-label nf-suggest-divider';
+        h.id = 'nfSuggestSectionHeader';
+        h.textContent = 'Personalized picks for you';
+        resultsList.appendChild(h);
+    }
+
+    function collectProfilePayload() {
+        const ids = [
+            'activity_level', 'dietary_style', 'clinical_conditions', 'medications',
+            'allergies', 'intolerances', 'dislikes', 'environmental_pref', 'eco_score_concern_level',
+        ];
+        const profile = {};
+        ids.forEach(id => {
+            const el = document.getElementById(id);
+            profile[id] = el ? (el.value || '').trim() : '';
+        });
+        return profile;
+    }
+
+    function hasSuggestionContext() {
+        const profile = collectProfilePayload();
+        if (Object.values(profile).some(v => v)) return true;
+        if (productIntentInput && productIntentInput.value.trim()) return true;
+        if (productName && productName.value.trim()) return true;
+        return !!(bannerLabel && !banner.hidden && bannerLabel.textContent.trim());
+    }
+
+    function kindLabel(kind) {
+        return kind === 'similar' ? 'Similar pick' : 'New fit for you';
+    }
+
+    function appendProductResultButton(product, kind, why) {
+        const pname = product.product_name || 'Unnamed Product';
+        const barcode = product.code || '';
+        const brand = product.brands || 'Unknown brand';
+        const img = product.image_front_small_url || product.image_thumb_url || '';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'nf-result';
+        btn.setAttribute('role', 'option');
+        const whyLine = why ? `<span class="nf-hint">${why}</span>` : '';
+        btn.innerHTML = `${img ? `<img src="${img}" alt="" loading="lazy">` : '<div class="nf-result-ph" aria-hidden="true"></div>'}<div><strong>${pname}</strong><span>${brand} · ${barcode}</span><span class="nf-result-kind">${kindLabel(kind)}</span>${whyLine}<span class="nf-result-src">OFF verified</span></div>`;
+        btn.addEventListener('click', () => {
+            resultsList.querySelectorAll('.nf-result').forEach(c => c.classList.remove('is-selected'));
+            btn.classList.add('is-selected');
+            selectedBarcode.value = barcode;
+            switchMethod('search');
+            if (productName) productName.value = pname;
+            setBanner(pname, brand + (barcode ? ' · ' + barcode : ''), img);
+            if (railEndpoint) railEndpoint.textContent = barcode ? `code ${barcode}` : '';
+            validationMsg.hidden = true;
+        });
+        resultsList.appendChild(btn);
+    }
+
+    async function runPersonalizedSuggestions(options) {
+        options = options || {};
+        if (!resultsList || (suggestInFlight && options.skipIfRunning)) return;
+        if (!hasSuggestionContext()) {
+            if (!options.quiet) setIntakeStatus('Add allergies, diet, or search a product to get picks.', true);
+            return;
+        }
+
+        suggestInFlight = true;
+        const profile = collectProfilePayload();
+        const body = {
+            profile,
+            product_intent: productIntentInput ? productIntentInput.value.trim() : '',
+            recent_search: productName ? productName.value.trim() : '',
+            selected_product_name: bannerLabel && !banner.hidden ? bannerLabel.textContent.trim() : '',
+        };
+
+        resultsContainer.hidden = false;
+        if (railEmpty) railEmpty.hidden = true;
+        if (railProductCard) railProductCard.hidden = true;
+
+        if (options.append) {
+            ensureSuggestSectionHeader();
+        } else {
+            resultsList.innerHTML = '';
+            if (railTitle) railTitle.textContent = 'Personalized picks';
+        }
+
+        if (!options.append) {
+            appendRailSpinnerLine('Planning personalized picks…', 'suggest-planning');
+        } else {
+            appendRailSpinnerLine('Updating picks for your profile…', 'suggest-planning');
+        }
+        setApiState('loading', 'Personalizing…');
+        validationMsg.hidden = true;
+
+        const suggestBtn = document.getElementById('suggestProductsBtn');
+        if (suggestBtn) suggestBtn.disabled = true;
+
+        let foundCount = 0;
+        try {
+            const response = await fetch('/api/suggest-products', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+            });
+            if (!response.ok) {
+                removeRailSpinnerLine('suggest-planning');
+                appendRailSpinnerLine('Suggestions unavailable.', 'suggest-error');
+                setApiState('error', 'Failed');
+                return;
+            }
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = '';
+            while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                buffer += decoder.decode(value, { stream: true });
+                const lines = buffer.split('\n');
+                buffer = lines.pop() || '';
+                for (const line of lines) {
+                    if (!line.trim()) continue;
+                    let event;
+                    try { event = JSON.parse(line); } catch (e) { continue; }
+                    const phase = event.phase;
+                    if (phase === 'starting' || phase === 'planning') {
+                        removeRailSpinnerLine('suggest-planning');
+                        const msg = event.message || 'Planning personalized picks…';
+                        appendRailSpinnerLine(msg, 'suggest-planning');
+                        setApiState('loading', 'Planning picks…');
+                    } else if (phase === 'error') {
+                        removeRailSpinnerLine('suggest-planning');
+                        const row = document.createElement('div');
+                        row.className = 'nf-result nf-result-status';
+                        row.textContent = event.error || 'Error';
+                        resultsList.appendChild(row);
+                        setApiState('error', 'Error');
+                    } else if (phase === 'fetching') {
+                        const q = event.query || '';
+                        setApiState('loading', 'Trying to fetch ' + q + '…');
+                        appendRailSpinnerLine('Trying to fetch ' + q + ' on Open Food Facts…', 'fetch-' + q);
+                    } else if (phase === 'found') {
+                        const q = event.query || '';
+                        removeRailSpinnerLine('fetch-' + q);
+                        removeRailSpinnerLine('suggest-planning');
+                        appendProductResultButton(event.product, event.kind || 'new_fit', event.why || '');
+                        foundCount += 1;
+                        setApiState('loading', 'Confirmed ' + foundCount + '…');
+                    } else if (phase === 'miss') {
+                        const q = event.query || '';
+                        removeRailSpinnerLine('fetch-' + q);
+                        const miss = document.createElement('div');
+                        miss.className = 'nf-result-miss';
+                        miss.textContent = "Couldn't confirm " + q + ' on Open Food Facts';
+                        resultsList.appendChild(miss);
+                    } else if (phase === 'done') {
+                        removeRailSpinnerLine('suggest-planning');
+                        if (foundCount) {
+                            setApiState('live', foundCount + ' picks');
+                            validationMsg.hidden = false;
+                            validationMsg.textContent = 'Pick a search match or personalized pick, then analyze.';
+                        } else if (!options.quiet) {
+                            setApiState('empty', 'No picks');
+                        }
+                    }
+                }
+            }
+        } catch (e) {
+            removeRailSpinnerLine('suggest-planning');
+            setApiState('error', 'Unreachable');
+            const row = document.createElement('div');
+            row.className = 'nf-result nf-result-status';
+            row.textContent = 'Suggestions failed. Try again in a moment.';
+            resultsList.appendChild(row);
+        } finally {
+            suggestInFlight = false;
+            if (suggestBtn) suggestBtn.disabled = false;
+        }
     }
 
     function showRailEmpty(title, copy) {
@@ -666,7 +865,8 @@
         }
         const list = resultsList;
         const trimmed = name.trim();
-        list.innerHTML = '<div class="nf-result nf-result-status">Searching…</div>';
+        list.innerHTML = '';
+        appendRailSpinnerLine('Searching Open Food Facts for “' + trimmed + '”…', 'search-main');
         resultsContainer.hidden = false;
         if (railEmpty) railEmpty.hidden = true;
         if (railProductCard) railProductCard.hidden = true;
@@ -705,7 +905,10 @@
                     const phase = event.phase;
                     if (phase === 'searching') {
                         setApiState('loading', 'Querying Open Food Facts…');
+                        removeRailSpinnerLine('search-main');
+                        appendRailSpinnerLine('Querying Open Food Facts…', 'search-main');
                     } else if (phase === 'found') {
+                        removeRailSpinnerLine('search-main');
                         if (!rendered) {
                             list.innerHTML = '';
                             rendered = true;
@@ -717,12 +920,16 @@
                             note.textContent = `Not found on Open Food Facts for “${event.original_query || trimmed}”.`;
                             list.appendChild(note);
                             if (event.reason) {
-                                const why = document.createElement('div');
-                                why.className = 'nf-result-fetch-line';
-                                why.textContent = event.reason + ' — trying “' + event.query + '”';
-                                list.appendChild(why);
+                                appendRailSpinnerLine(event.reason + ' — trying “' + event.query + '”', 'search-rewrite-note');
                             }
                         }
+                        if (!list.querySelector('.nf-search-match-label')) {
+                            const matchHead = document.createElement('p');
+                            matchHead.className = 'nf-label nf-search-match-label';
+                            matchHead.textContent = 'Search matches';
+                            list.appendChild(matchHead);
+                        }
+                        removeRailSpinnerLine('rewrite-fetch-' + event.query);
                         renderNameSearchProducts(
                             event.products || [],
                             !!event.rewritten,
@@ -744,25 +951,16 @@
                         setApiState('empty', '0 hits');
                     } else if (phase === 'rewriting') {
                         setApiState('loading', 'Rewriting search…');
-                        const row = document.createElement('div');
-                        row.className = 'nf-result-fetch-line';
-                        row.textContent = 'Rewriting your search for Open Food Facts…';
-                        list.appendChild(row);
+                        removeRailSpinnerLine('search-main');
+                        appendRailSpinnerLine('Rewriting your search for Open Food Facts…', 'search-rewrite');
                     } else if (phase === 'fetching') {
-                        setApiState('loading', 'Trying to fetch ' + event.query + '…');
-                        list.querySelectorAll('.nf-result-fetch-line').forEach(el => {
-                            if (el.textContent.indexOf('Rewriting your search') === 0) el.remove();
-                        });
-                        const row = document.createElement('div');
-                        row.className = 'nf-result-fetch-line';
-                        row.dataset.query = event.query;
+                        const q = event.query || '';
+                        setApiState('loading', 'Trying to fetch ' + q + '…');
+                        removeRailSpinnerLine('search-rewrite');
                         const reason = event.reason ? event.reason + ' — ' : '';
-                        row.textContent = reason + 'Trying to fetch ' + event.query + '…';
-                        list.appendChild(row);
+                        appendRailSpinnerLine(reason + 'Trying to fetch ' + q + ' on Open Food Facts…', 'rewrite-fetch-' + q);
                     } else if (phase === 'rewrite_miss') {
-                        list.querySelectorAll('.nf-result-fetch-line').forEach(el => {
-                            if (el.dataset.query === event.query) el.remove();
-                        });
+                        removeRailSpinnerLine('rewrite-fetch-' + event.query);
                         const miss = document.createElement('div');
                         miss.className = 'nf-result-miss';
                         miss.textContent = 'Still not found for “' + event.query + '” on Open Food Facts';
@@ -791,6 +989,7 @@
             list.innerHTML = `<div class="nf-result nf-result-status">Search failed. Open Food Facts is busy — try again in a moment.</div>`;
             setApiState('error', 'Unreachable');
         }
+        await runPersonalizedSuggestions({ append: true, quiet: true });
     });
 
     productName.addEventListener('keydown', (e) => {
@@ -1090,47 +1289,6 @@
         if (profile.eco_score_concern_level) openFactForField('eco_score_concern_level');
     }
 
-    function collectProfilePayload() {
-        const ids = [
-            'activity_level', 'dietary_style', 'clinical_conditions', 'medications',
-            'allergies', 'intolerances', 'dislikes', 'environmental_pref', 'eco_score_concern_level',
-        ];
-        const profile = {};
-        ids.forEach(id => {
-            const el = document.getElementById(id);
-            profile[id] = el ? (el.value || '').trim() : '';
-        });
-        return profile;
-    }
-
-    function kindLabel(kind) {
-        return kind === 'similar' ? 'Similar pick' : 'New fit';
-    }
-
-    function appendProductResultButton(product, kind, why) {
-        const pname = product.product_name || 'Unnamed Product';
-        const barcode = product.code || '';
-        const brand = product.brands || 'Unknown brand';
-        const img = product.image_front_small_url || '';
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'nf-result';
-        btn.setAttribute('role', 'option');
-        const whyLine = why ? `<span class="nf-hint">${why}</span>` : '';
-        btn.innerHTML = `${img ? `<img src="${img}" alt="" loading="lazy">` : '<div class="nf-result-ph" aria-hidden="true"></div>'}<div><strong>${pname}</strong><span>${brand} · ${barcode}</span><span class="nf-result-kind">${kindLabel(kind)}</span>${whyLine}<span class="nf-result-src">OFF verified</span></div>`;
-        btn.addEventListener('click', () => {
-            list.querySelectorAll('.nf-result').forEach(c => c.classList.remove('is-selected'));
-            btn.classList.add('is-selected');
-            selectedBarcode.value = barcode;
-            switchMethod('search');
-            if (productName) productName.value = pname;
-            setBanner(pname, brand + (barcode ? ' · ' + barcode : ''), img);
-            if (railEndpoint) railEndpoint.textContent = barcode ? `code ${barcode}` : '';
-            validationMsg.hidden = true;
-        });
-        resultsList.appendChild(btn);
-    }
-
     if (fillProfileBtn) {
         fillProfileBtn.addEventListener('click', async () => {
             const text = (profileIntakeText && profileIntakeText.value || '').trim();
@@ -1139,6 +1297,7 @@
                 return;
             }
             fillProfileBtn.disabled = true;
+            setApiState('loading', 'Filling profile…');
             setIntakeStatus('Mapping your words to the form…');
             try {
                 const response = await fetch('/api/profile-from-text', {
@@ -1156,12 +1315,17 @@
                     } else {
                         setIntakeStatus('Fill failed: ' + err, true);
                     }
+                    setApiState('error', 'Failed');
                     return;
                 }
                 applyExtractedProfile(data.profile);
-                setIntakeStatus('Profile filled — review the sections below, then search or get suggestions.');
+                setIntakeStatus('Profile filled — finding Open Food Facts picks for you…');
+                await runPersonalizedSuggestions({ append: false, quiet: true });
+                setIntakeStatus('Profile filled — review below and pick a product in the rail.');
+                setApiState('live', 'Ready');
             } catch (e) {
                 setIntakeStatus('Network error while filling profile.', true);
+                setApiState('error', 'Failed');
             } finally {
                 fillProfileBtn.disabled = false;
             }
@@ -1169,104 +1333,8 @@
     }
 
     if (suggestProductsBtn) {
-        suggestProductsBtn.addEventListener('click', async () => {
-            const profile = collectProfilePayload();
-            const hasProfile = Object.values(profile).some(v => v);
-            if (!hasProfile && !(productIntentInput && productIntentInput.value.trim())) {
-                setIntakeStatus('Fill your profile (or use Fill my profile) before suggesting products.', true);
-                return;
-            }
-            suggestProductsBtn.disabled = true;
-            setIntakeStatus('');
-            list.innerHTML = '';
-            resultsContainer.hidden = false;
-            if (railEmpty) railEmpty.hidden = true;
-            if (railProductCard) railProductCard.hidden = true;
-            if (railTitle) railTitle.textContent = 'Suggestions';
-            setApiState('loading', 'Planning picks…');
-            validationMsg.hidden = true;
-
-            const body = {
-                profile,
-                product_intent: productIntentInput ? productIntentInput.value.trim() : '',
-                recent_search: productName ? productName.value.trim() : '',
-                selected_product_name: bannerLabel && !banner.hidden ? bannerLabel.textContent.trim() : '',
-            };
-
-            try {
-                const response = await fetch('/api/suggest-products', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(body),
-                });
-                if (!response.ok) {
-                    setApiState('error', 'Failed');
-                    list.innerHTML = '<div class="nf-result nf-result-status">Suggestions unavailable.</div>';
-                    return;
-                }
-                const reader = response.body.getReader();
-                const decoder = new TextDecoder();
-                let buffer = '';
-                let foundCount = 0;
-
-                while (true) {
-                    const { value, done } = await reader.read();
-                    if (done) break;
-                    buffer += decoder.decode(value, { stream: true });
-                    const lines = buffer.split('\n');
-                    buffer = lines.pop() || '';
-                    for (const line of lines) {
-                        if (!line.trim()) continue;
-                        let event;
-                        try { event = JSON.parse(line); } catch (e) { continue; }
-                        const phase = event.phase;
-                        if (phase === 'starting') {
-                            setApiState('loading', 'Planning picks…');
-                        } else if (phase === 'error') {
-                            list.innerHTML += `<div class="nf-result nf-result-status">${event.error || 'Error'}</div>`;
-                            setApiState('error', 'Error');
-                        } else if (phase === 'fetching') {
-                            const q = event.query || '';
-                            setApiState('loading', 'Trying to fetch ' + q + '…');
-                            const row = document.createElement('div');
-                            row.className = 'nf-result-fetch-line';
-                            row.textContent = 'Trying to fetch ' + q + '…';
-                            row.dataset.query = q;
-                            list.appendChild(row);
-                        } else if (phase === 'found') {
-                            const q = event.query || '';
-                            list.querySelectorAll('.nf-result-fetch-line').forEach(el => {
-                                if (el.dataset.query === q) el.remove();
-                            });
-                            appendProductResultButton(event.product, event.kind || 'new_fit', event.why || '');
-                            foundCount += 1;
-                            setApiState('live', foundCount + ' confirmed');
-                        } else if (phase === 'miss') {
-                            const q = event.query || '';
-                            list.querySelectorAll('.nf-result-fetch-line').forEach(el => {
-                                if (el.dataset.query === q) el.remove();
-                            });
-                            const miss = document.createElement('div');
-                            miss.className = 'nf-result-miss';
-                            miss.textContent = "Couldn\u2019t confirm " + q + ' on Open Food Facts';
-                            list.appendChild(miss);
-                        } else if (phase === 'done') {
-                            if (!foundCount) {
-                                setApiState('empty', 'No hits');
-                            } else {
-                                setApiState('live', foundCount + ' confirmed');
-                                validationMsg.hidden = false;
-                                validationMsg.textContent = 'Pick a suggested product before analyzing.';
-                            }
-                        }
-                    }
-                }
-            } catch (e) {
-                setApiState('error', 'Unreachable');
-                list.innerHTML = '<div class="nf-result nf-result-status">Suggestions failed. Try again in a moment.</div>';
-            } finally {
-                suggestProductsBtn.disabled = false;
-            }
+        suggestProductsBtn.addEventListener('click', () => {
+            runPersonalizedSuggestions({ append: false });
         });
     }
 

@@ -440,7 +440,24 @@ def suggest_products():
         return json.dumps(obj, ensure_ascii=False) + "\n"
 
     def generate():
+        has_ctx = (
+            any(v for v in profile.values() if v)
+            or product_intent
+            or recent_search
+            or selected_product_name
+        )
+        if not has_ctx:
+            yield ndjson_line(
+                {
+                    "phase": "error",
+                    "error": "Add a profile detail or search a product first.",
+                }
+            )
+            yield ndjson_line({"phase": "done"})
+            return
+
         yield ndjson_line({"phase": "starting"})
+        yield ndjson_line({"phase": "planning", "message": "Finding picks for your profile…"})
         try:
             raw = _claude_json(
                 SUGGEST_PRODUCTS_SYSTEM,

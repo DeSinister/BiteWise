@@ -72,10 +72,13 @@ Schema:
 
 Rules:
 - Propose 3 to 4 queries total.
-- About half should be "similar" (variants/alternatives close to product_intent
-  or recent_search when provided).
-- About half should be "new_fit" (products that fit allergies, diet, conditions,
-  eco prefs — including pleasant surprises they might not know).
+- If only a recent_search is provided (empty profile), lean on similar
+  alternatives to that product plus one or two category fits you can infer
+  from the name (e.g. oat milk → other oat milks).
+- If only a profile is provided (no search), propose new_fit products that
+  match allergies, diet, conditions, and eco prefs.
+- When both exist, about half should be "similar" (close to product_intent or
+  recent_search) and half "new_fit" (profile-aware surprises).
 - Each query must be a concrete packaged product name or brand+product likely
   to exist in Open Food Facts (global grocery), not generic advice like
   "eat more vegetables".
