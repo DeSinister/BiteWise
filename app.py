@@ -28,10 +28,13 @@ from prompts import (
     build_user_message,
     validate_analysis_payload,
     PROFILE_EXTRACT_SYSTEM,
+    SEARCH_REWRITE_SYSTEM,
     SUGGEST_PRODUCTS_SYSTEM,
     build_profile_extract_message,
+    build_search_rewrite_message,
     build_suggest_products_message,
     validate_extracted_profile,
+    validate_search_alternatives,
     validate_suggestion_queries,
 )
 import usage_stats
@@ -305,6 +308,63 @@ def _claude_json(system_prompt: str, user_message: str, *, max_tokens: int = 102
     return extract_json_object(response_text)
 
 
+def _slim_off_product(product: dict) -> dict:
+    return {
+        "code": product.get("code"),
+        "product_name": product.get("product_name"),
+        "brands": product.get("brands"),
+        "image_front_small_url": product.get("image_front_small_url")
+        or product.get("image_thumb_url"),
+    }
+
+
+def _slim_off_products(products: list) -> list:
+    return [_slim_off_product(p) for p in (products or [])]
+
+
+def _heuristic_search_alternatives(query: str) -> list[dict]:
+    """Fallback rewrites when Claude is unavailable."""
+    q = (query or "").strip()
+    if not q:
+        return []
+    seen: set[str] = {q.lower()}
+    out: list[dict] = []
+
+    def add(alt: str, reason: str) -> None:
+        alt = re.sub(r"\s+", " ", (alt or "").strip())
+        if len(alt) < 2 or alt.lower() in seen:
+            return
+        seen.add(alt.lower())
+        out.append({"query": alt[:120], "reason": reason})
+
+    stripped = re.sub(r"\([^)]*\)", "", q).strip()
+    stripped = re.sub(r"[^\w\s\-&'.]", " ", stripped)
+    stripped = re.sub(r"\s+", " ", stripped).strip()
+    add(stripped, "Simplified wording")
+
+    parts = [p for p in q.split() if p]
+    if len(parts) > 2:
+        add(" ".join(parts[:2]), "Shorter search")
+    if parts:
+        add(parts[0], "Main keyword or brand")
+    return out[:3]
+
+
+def _search_alternatives_for_miss(original_query: str) -> list[dict]:
+    try:
+        raw = _claude_json(
+            SEARCH_REWRITE_SYSTEM,
+            build_search_rewrite_message(original_query),
+            max_tokens=512,
+        )
+        alts = validate_search_alternatives(raw)
+        if alts:
+            return alts
+    except Exception:
+        pass
+    return _heuristic_search_alternatives(original_query)
+
+
 def _profile_from_request_body(data: dict | None) -> dict:
     data = data or {}
     return {
@@ -414,13 +474,7 @@ def suggest_products():
                 products = result.get("products") or []
                 if products:
                     product = products[0]
-                    slim = {
-                        "code": product.get("code"),
-                        "product_name": product.get("product_name"),
-                        "brands": product.get("brands"),
-                        "image_front_small_url": product.get("image_front_small_url")
-                        or product.get("image_thumb_url"),
-                    }
+                    slim = _slim_off_product(product)
                     yield ndjson_line(
                         {
                             "phase": "found",
@@ -435,6 +489,112 @@ def suggest_products():
             except Exception:
                 yield ndjson_line({"phase": "miss", "query": query, "kind": kind})
         yield ndjson_line({"phase": "done"})
+
+    return Response(
+        stream_with_context(generate()),
+        mimetype="application/x-ndjson",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@app.route("/api/product-search-smart", methods=["POST"])
+def product_search_smart():
+    """Search OFF; on zero hits, rewrite the query and retry with live status."""
+    payload = request.get_json(silent=True) or {}
+    original = (payload.get("q") or "").strip()
+    try:
+        page_size = int(payload.get("page_size", 5))
+    except (TypeError, ValueError):
+        page_size = 5
+    page_size = max(1, min(page_size, 20))
+
+    if not original:
+        return jsonify({"error": "empty_query"}), 400
+
+    def ndjson_line(obj: dict) -> str:
+        return json.dumps(obj, ensure_ascii=False) + "\n"
+
+    def generate():
+        yield ndjson_line({"phase": "searching", "query": original})
+        first = search_open_food_facts(original, page_size=page_size)
+        products = first.get("products") or []
+        if first.get("error") and first.get("error") != "empty_query":
+            yield ndjson_line({"phase": "error", "error": first.get("error")})
+            yield ndjson_line({"phase": "done"})
+            return
+        if products:
+            yield ndjson_line(
+                {
+                    "phase": "found",
+                    "query": original,
+                    "rewritten": False,
+                    "products": _slim_off_products(products),
+                }
+            )
+            yield ndjson_line({"phase": "done", "original_not_found": False})
+            return
+
+        yield ndjson_line(
+            {
+                "phase": "original_miss",
+                "query": original,
+                "message": f'No matches on Open Food Facts for "{original}".',
+            }
+        )
+        yield ndjson_line({"phase": "rewriting"})
+        alternatives = _search_alternatives_for_miss(original)
+        if not alternatives:
+            yield ndjson_line(
+                {
+                    "phase": "exhausted",
+                    "message": "Could not suggest a better search.",
+                }
+            )
+            yield ndjson_line({"phase": "done", "original_not_found": True})
+            return
+
+        seen_queries: set[str] = {original.lower()}
+        found_any = False
+        for alt in alternatives:
+            query = alt["query"]
+            if query.lower() in seen_queries:
+                continue
+            seen_queries.add(query.lower())
+            reason = alt.get("reason") or ""
+            yield ndjson_line(
+                {
+                    "phase": "fetching",
+                    "query": query,
+                    "reason": reason,
+                }
+            )
+            result = search_open_food_facts(query, page_size=page_size)
+            hits = result.get("products") or []
+            if hits:
+                yield ndjson_line(
+                    {
+                        "phase": "found",
+                        "query": query,
+                        "rewritten": True,
+                        "original_query": original,
+                        "reason": reason,
+                        "products": _slim_off_products(hits),
+                    }
+                )
+                found_any = True
+                break
+            yield ndjson_line({"phase": "rewrite_miss", "query": query})
+
+        if not found_any:
+            yield ndjson_line(
+                {
+                    "phase": "exhausted",
+                    "message": "Rewrites still returned no Open Food Facts matches.",
+                }
+            )
+        yield ndjson_line(
+            {"phase": "done", "original_not_found": not found_any, "rewritten": found_any}
+        )
 
     return Response(
         stream_with_context(generate()),

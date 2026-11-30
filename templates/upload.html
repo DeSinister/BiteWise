@@ -610,6 +610,48 @@
         else hideBanner();
     });
 
+    function appendNameSearchProduct(product, extraMeta) {
+        const pname = product.product_name || 'Unnamed Product';
+        const barcode = product.code || '';
+        const brand = product.brands || 'Unknown brand';
+        const img = product.image_front_small_url || product.image_thumb_url || '';
+        const meta = extraMeta
+            ? `<span class="nf-result-kind">${extraMeta}</span>`
+            : '';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'nf-result';
+        btn.setAttribute('role', 'option');
+        btn.innerHTML = `${img ? `<img src="${img}" alt="" loading="lazy">` : '<div class="nf-result-ph" aria-hidden="true"></div>'}<div><strong>${pname}</strong><span>${brand} · ${barcode}</span>${meta}<span class="nf-result-src">OFF API</span></div>`;
+        btn.addEventListener('click', () => {
+            resultsList.querySelectorAll('.nf-result').forEach(c => c.classList.remove('is-selected'));
+            btn.classList.add('is-selected');
+            selectedBarcode.value = barcode;
+            setBanner(pname, brand + (barcode ? ' · ' + barcode : ''), img);
+            if (railEndpoint) railEndpoint.textContent = barcode ? `code ${barcode}` : '';
+            validationMsg.hidden = true;
+        });
+        resultsList.appendChild(btn);
+    }
+
+    function renderNameSearchProducts(products, rewritten, usedQuery, originalQuery) {
+        products.forEach((product) => {
+            let label = '';
+            if (rewritten) {
+                label = 'Rewritten search';
+            }
+            appendNameSearchProduct(product, label);
+        });
+        if (rewritten && usedQuery && productName) {
+            productName.value = usedQuery;
+        }
+        selectedBarcode.value = '';
+        validationMsg.hidden = false;
+        validationMsg.textContent = rewritten
+            ? `Showing Open Food Facts matches for “${usedQuery}” (your search “${originalQuery}” had no hits). Pick one before analyzing.`
+            : 'Pick a match before analyzing.';
+    }
+
     document.getElementById('searchProductBtn').addEventListener('click', async () => {
         const name = productName.value;
         if (!name.trim()) {
@@ -618,59 +660,128 @@
             return;
         }
         const list = resultsList;
-        const query = encodeURIComponent(name.trim());
-        const endpoint = `/api/product-search?q=${query}&page_size=5`;
+        const trimmed = name.trim();
         list.innerHTML = '<div class="nf-result nf-result-status">Searching…</div>';
         resultsContainer.hidden = false;
         if (railEmpty) railEmpty.hidden = true;
         if (railProductCard) railProductCard.hidden = true;
-        if (railTitle) railTitle.textContent = name.trim();
+        if (railTitle) railTitle.textContent = trimmed;
         setApiState('loading', 'Querying…');
         if (searchApiPill) {
             const codeEl = searchApiPill.querySelector('code');
-            if (codeEl) codeEl.textContent = name.trim();
+            if (codeEl) codeEl.textContent = trimmed;
         }
         validationMsg.hidden = true;
         try {
-            const response = await fetch(endpoint);
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok) throw new Error(data.error || ('HTTP ' + response.status));
-            list.innerHTML = '';
-            const count = (data.products && data.products.length) || 0;
-            if (!count) {
-                list.innerHTML = '<div class="nf-result nf-result-status">API returned 0 matches. Try another name or Barcode.</div>';
-                selectedBarcode.value = '';
-                setApiState('empty', '0 hits');
-                return;
-            }
-            setApiState('live', `${count} hits`);
-            if (searchApiPill) {
-                const codeEl = searchApiPill.querySelector('code');
-                if (codeEl) codeEl.textContent = `${count} hits`;
-            }
-            data.products.forEach((product) => {
-                const pname = product.product_name || 'Unnamed Product';
-                const barcode = product.code || '';
-                const brand = product.brands || 'Unknown brand';
-                const img = product.image_front_small_url || product.image_thumb_url || '';
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'nf-result';
-                btn.setAttribute('role', 'option');
-                btn.innerHTML = `${img ? `<img src="${img}" alt="" loading="lazy">` : '<div class="nf-result-ph" aria-hidden="true"></div>'}<div><strong>${pname}</strong><span>${brand} · ${barcode}</span><span class="nf-result-src">OFF API</span></div>`;
-                btn.addEventListener('click', () => {
-                    list.querySelectorAll('.nf-result').forEach(c => c.classList.remove('is-selected'));
-                    btn.classList.add('is-selected');
-                    selectedBarcode.value = barcode;
-                    setBanner(pname, brand + (barcode ? ' · ' + barcode : ''), img);
-                    if (railEndpoint) railEndpoint.textContent = barcode ? `code ${barcode}` : '';
-                    validationMsg.hidden = true;
-                });
-                list.appendChild(btn);
+            const response = await fetch('/api/product-search-smart', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ q: trimmed, page_size: 5 }),
             });
-            selectedBarcode.value = '';
-            validationMsg.hidden = false;
-            validationMsg.textContent = 'Pick a match before analyzing.';
+            if (!response.ok) {
+                const data = await response.json().catch(() => ({}));
+                throw new Error(data.error || ('HTTP ' + response.status));
+            }
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = '';
+            let rendered = false;
+
+            while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                buffer += decoder.decode(value, { stream: true });
+                const lines = buffer.split('\n');
+                buffer = lines.pop() || '';
+                for (const line of lines) {
+                    if (!line.trim()) continue;
+                    let event;
+                    try { event = JSON.parse(line); } catch (e) { continue; }
+                    const phase = event.phase;
+                    if (phase === 'searching') {
+                        setApiState('loading', 'Querying Open Food Facts…');
+                    } else if (phase === 'found') {
+                        if (!rendered) {
+                            list.innerHTML = '';
+                            rendered = true;
+                        }
+                        const count = (event.products && event.products.length) || 0;
+                        if (event.rewritten) {
+                            const note = document.createElement('div');
+                            note.className = 'nf-result-miss';
+                            note.textContent = `Not found on Open Food Facts for “${event.original_query || trimmed}”.`;
+                            list.appendChild(note);
+                            if (event.reason) {
+                                const why = document.createElement('div');
+                                why.className = 'nf-result-fetch-line';
+                                why.textContent = event.reason + ' — trying “' + event.query + '”';
+                                list.appendChild(why);
+                            }
+                        }
+                        renderNameSearchProducts(
+                            event.products || [],
+                            !!event.rewritten,
+                            event.query,
+                            event.original_query || trimmed
+                        );
+                        setApiState('live', count + ' hits');
+                        if (searchApiPill) {
+                            const codeEl = searchApiPill.querySelector('code');
+                            if (codeEl) codeEl.textContent = event.rewritten ? 'rewritten · ' + count + ' hits' : count + ' hits';
+                        }
+                    } else if (phase === 'original_miss') {
+                        list.innerHTML = '';
+                        rendered = true;
+                        const note = document.createElement('div');
+                        note.className = 'nf-result-miss';
+                        note.textContent = event.message || ('Not found on Open Food Facts for “' + trimmed + '”.');
+                        list.appendChild(note);
+                        setApiState('empty', '0 hits');
+                    } else if (phase === 'rewriting') {
+                        setApiState('loading', 'Rewriting search…');
+                        const row = document.createElement('div');
+                        row.className = 'nf-result-fetch-line';
+                        row.textContent = 'Rewriting your search for Open Food Facts…';
+                        list.appendChild(row);
+                    } else if (phase === 'fetching') {
+                        setApiState('loading', 'Trying to fetch ' + event.query + '…');
+                        list.querySelectorAll('.nf-result-fetch-line').forEach(el => {
+                            if (el.textContent.indexOf('Rewriting your search') === 0) el.remove();
+                        });
+                        const row = document.createElement('div');
+                        row.className = 'nf-result-fetch-line';
+                        row.dataset.query = event.query;
+                        const reason = event.reason ? event.reason + ' — ' : '';
+                        row.textContent = reason + 'Trying to fetch ' + event.query + '…';
+                        list.appendChild(row);
+                    } else if (phase === 'rewrite_miss') {
+                        list.querySelectorAll('.nf-result-fetch-line').forEach(el => {
+                            if (el.dataset.query === event.query) el.remove();
+                        });
+                        const miss = document.createElement('div');
+                        miss.className = 'nf-result-miss';
+                        miss.textContent = 'Still not found for “' + event.query + '” on Open Food Facts';
+                        list.appendChild(miss);
+                    } else if (phase === 'exhausted') {
+                        const msg = document.createElement('div');
+                        msg.className = 'nf-result nf-result-status';
+                        msg.textContent = event.message || 'Try another name or use Barcode.';
+                        list.appendChild(msg);
+                        setApiState('empty', '0 hits');
+                    } else if (phase === 'error') {
+                        list.innerHTML = '<div class="nf-result nf-result-status">Search failed. Open Food Facts is busy — try again in a moment.</div>';
+                        setApiState('error', 'Unreachable');
+                    } else if (phase === 'done') {
+                        if (!rendered) {
+                            list.innerHTML = '<div class="nf-result nf-result-status">No matches. Try another name or Barcode.</div>';
+                            setApiState('empty', '0 hits');
+                        }
+                        if (event.original_not_found && !event.rewritten) {
+                            selectedBarcode.value = '';
+                        }
+                    }
+                }
+            }
         } catch (err) {
             list.innerHTML = `<div class="nf-result nf-result-status">Search failed. Open Food Facts is busy — try again in a moment.</div>`;
             setApiState('error', 'Unreachable');

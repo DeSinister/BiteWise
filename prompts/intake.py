@@ -83,6 +83,29 @@ Rules:
 - Do not claim any product is safe for allergies; frame as "fits stated prefs".
 """.strip()
 
+SEARCH_REWRITE_SYSTEM = """
+The shopper searched Open Food Facts for a packaged product and got zero matches.
+Suggest 1 to 3 alternative search queries more likely to hit the global OFF catalog.
+
+Return ONE JSON object only. No markdown fences.
+
+Schema:
+{
+  "alternatives": [
+    {"query": string, "reason": string}
+  ]
+}
+
+Rules:
+- Queries must be concrete product or brand names likely in OFF, not categories
+  like "healthy snack".
+- Fix typos, drop store-specific wording, sizes (500g), and hype ("best", "organic"
+  unless essential to the product).
+- Prefer well-known spellings and Latin-brand names used on packaging.
+- Each query should try a different angle (full name, brand + line, common trade name).
+- "reason" is one short UI line explaining the tweak.
+""".strip()
+
 
 def _parse_list_value(value: Any) -> list[str]:
     if value is None:
@@ -148,6 +171,47 @@ def validate_suggestion_queries(payload: Any, *, max_queries: int = 4) -> list[d
         if len(out) >= max_queries:
             break
     return out
+
+
+def validate_search_alternatives(payload: Any, *, max_queries: int = 3) -> list[dict]:
+    if not isinstance(payload, dict):
+        raise ValueError("Search rewrite payload must be a JSON object")
+    raw = payload.get("alternatives")
+    if not isinstance(raw, list):
+        raw = payload.get("queries")
+    if not isinstance(raw, list):
+        raise ValueError("alternatives must be a list")
+
+    out: list[dict] = []
+    seen: set[str] = set()
+    for item in raw[: max_queries + 2]:
+        if not isinstance(item, dict):
+            continue
+        query = str(item.get("query") or "").strip()
+        if not query or len(query) < 2:
+            continue
+        key = query.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        reason = str(item.get("reason") or item.get("why") or "").strip()[:200]
+        out.append({"query": query[:120], "reason": reason})
+        if len(out) >= max_queries:
+            break
+    return out
+
+
+def build_search_rewrite_message(original_query: str) -> str:
+    q = (original_query or "").strip()
+    return f"""
+The Open Food Facts search for this term returned no products:
+
+<original_query>
+{q}
+</original_query>
+
+Return alternative OFF search queries as JSON.
+""".strip()
 
 
 def build_profile_extract_message(user_text: str) -> str:
